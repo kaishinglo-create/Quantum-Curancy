@@ -19,7 +19,7 @@ zeroize = "1.8"
 
 rpassword = "7.4"
 
-libp2p = { version = "=0.56.0", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "identify", "ping", "mdns", "macros", "ed25519"], optional = true }
+libp2p = { version = "=0.56.0", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "identify", "ping", "mdns", "macros", "ed25519", "kad", "gossipsub"], optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal"], optional = true }
 futures = { version = "0.3", optional = true }
 
