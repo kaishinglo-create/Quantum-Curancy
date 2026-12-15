@@ -6,6 +6,10 @@ Status: consolidated development baseline, not a software release or launch auth
 
 ## Implementation checkpoint — 15 December 2026
 
+**Network transport update (2026-12-15):** Previous authenticated admission baseline passed CI run 49625087984 (20/20 tests in each of default and legacy builds; strict Clippy passed). Added opt-in libp2p 0.56 node CLI with ephemeral Ed25519 identity, TCP/Noise/Yamux, Identify, Ping and optional private-LAN mDNS discovery. Default loopback only; discovered LAN peers are reported, manual bootstrap required. Two-node loopback integration and address-policy tests added to CI; new run pending. No transaction relay, post-quantum channel, persistent peer identity, Kademlia, consensus or public network. See [network development guide](docs/NETWORK-DEV.md).
+
+
+
 **Source updates (CI verification pending):**
 - Default builds exclude the legacy unsigned block and snapshot engine. Legacy experiments are available only in unit tests or with the explicit `legacy-unsigned` Cargo feature. The raw ledger mutation method is private.
 - Unix CLI supports offline `wallet sign FILE CHAIN_HEX RECEIVER_HEX AMOUNT NONCE DEST` with input checks, signature self-verification and non-overwriting file output. It does not submit transactions or check the current balance/nonce.
@@ -23,7 +27,7 @@ QCY is an experimental digital currency project pursuing post-quantum resistance
 | --- | --- | --- | --- |
 | 1 | v0.1 | Genesis Engine | Prototype tested; additional hardening pending CI |
 | 2 | v0.2 | Quantum Engine | Signed history, encrypted wallet and CLI prototype; latest hardening pending CI |
-| 3 | v0.3 | Network Engine | Local admission prototype committed; P2P and consensus planned |
+| 3 | v0.3 | Network Engine | Local admission tested; local P2P prototype committed, CI pending; consensus planned |
 | 4 | v0.4 | Public Testnet | Planned |
 | 5 | v0.5 | Privacy Engine | Planned; research begins in parallel with core design |
 | 6 | v1.0 | Mainnet | Conditional on all prior gates |
