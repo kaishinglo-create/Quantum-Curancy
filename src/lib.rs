@@ -1,4 +1,4 @@
-//! Experimental ledger arithmetic. Not a blockchain or a secure wallet.
+//! Experimental local ledger and block engine. Not safe for real assets.
 
 pub const PROPOSED_MAX_SUPPLY: u64 = 1_000_000_000;
 
@@ -85,3 +85,5 @@ mod ledger_tests {
         assert_eq!(Ledger::genesis([0;32],&[([1;32],PROPOSED_MAX_SUPPLY+1)]),Err(LedgerError::SupplyExceeded));
     }
 }
+
+pub mod block;
