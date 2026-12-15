@@ -32,7 +32,7 @@ The two-node test uses OS-assigned loopback ports and a bounded timeout to check
 
 ## Security scope
 
-TCP + Noise + Yamux and ephemeral Ed25519 peer identity are classical transport primitives, not post-quantum channel authentication. ML-DSA-65 transaction signing and local mempool admission are separate; no remote transaction or block submission is wired up. Connection limits, persistent identity, genesis binding, Kademlia, GossipSub, synchronization, external checkpoints, DoS controls and BFT finality are future work. Public deployment remains NO-GO. CI evidence for this integration is pending.
+TCP + Noise + Yamux and ephemeral Ed25519 peer identity are classical transport primitives, not post-quantum channel authentication. ML-DSA-65 transaction signing and local mempool admission are separate; no remote transaction or block submission is wired up. Persistent identity, Kademlia and development-topic GossipSub tested locally. Connection limits, genesis binding, authenticated transaction relay, synchronization, external checkpoints, DoS controls and BFT finality remain future work. Public deployment remains NO-GO. CI 49628662785 passed: 24/24 P2P tests, 20/20 default and legacy tests each, all Clippy checks passed with a scoped macro compatibility allowance.
 
 ## Persistent identity and research messaging
 
