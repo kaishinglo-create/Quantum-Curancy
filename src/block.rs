@@ -136,6 +136,44 @@ mod tests {
     }
 }
 
+
+// Canonical unsigned signing payload, independent of the legacy block hash format.
+pub const TRANSACTION_BYTES: usize = 120;
+impl Transaction {
+    pub fn encode(&self, chain_id: Hash) -> [u8; TRANSACTION_BYTES] {
+        let mut out = [0; TRANSACTION_BYTES];
+        out[..8].copy_from_slice(b"QCYTX001");
+        out[8..40].copy_from_slice(&chain_id);
+        out[40..72].copy_from_slice(&self.sender);
+        out[72..104].copy_from_slice(&self.receiver);
+        out[104..112].copy_from_slice(&self.amount.to_be_bytes());
+        out[112..120].copy_from_slice(&self.nonce.to_be_bytes());
+        out
+    }
+    pub fn decode(bytes: &[u8], chain_id: Hash) -> Option<Self> {
+        if bytes.len() != TRANSACTION_BYTES || &bytes[..8] != b"QCYTX001" || bytes[8..40] != chain_id { return None; }
+        Some(Self { sender: bytes[40..72].try_into().ok()?, receiver: bytes[72..104].try_into().ok()?, amount: u64::from_be_bytes(bytes[104..112].try_into().ok()?), nonce: u64::from_be_bytes(bytes[112..120].try_into().ok()?) })
+    }
+    pub fn id(&self, chain_id: Hash) -> Hash {
+        Sha3_256::digest(self.encode(chain_id)).into()
+    }
+}
+#[cfg(test)]
+mod encoding_tests {
+    use super::*;
+    #[test]
+    fn canonical_payload() {
+        let tx = Transaction { sender: [1;32], receiver: [2;32], amount: 42, nonce: 3 };
+        let bytes = tx.encode([9;32]);
+        assert_eq!(&bytes[..8], b"QCYTX001");
+        assert_eq!(&bytes[104..112], &42u64.to_be_bytes());
+        assert_eq!(Transaction::decode(&bytes, [9;32]), Some(tx.clone()));
+        assert_eq!(Transaction::decode(&bytes, [8;32]), None);
+        assert_eq!(Transaction::decode(&bytes[..119], [9;32]), None);
+        assert_ne!(tx.id([9;32]), tx.id([8;32]));
+    }
+}
+
 pub mod storage {
     //! Versioned local snapshots. Single writer, trusted local filesystem only.
     use super::*;
@@ -154,6 +192,7 @@ pub mod storage {
         /// Save a complete snapshot using a same-directory temporary file and rename.
         /// Directory sync is supported on Unix. A stale temporary file requires manual review.
         pub fn save(&self, path: &Path) -> io::Result<()> {
+            if self.allocations.len() > 100_000 { return Err(invalid()); }
             let mut data = Vec::new();
             data.write_all(MAGIC)?;
             data.write_all(&self.tip.chain_id)?;
@@ -228,6 +267,33 @@ pub mod storage {
             Ok(chain)
         }
     }
+    /// Owns the local chain and persists each accepted block before reporting success.
+    /// Requires exclusive external ownership of the path. On any I/O failure,
+    /// stop and reopen: rename may already have succeeded before directory sync failed.
+    pub struct PersistentChain {
+        chain: LocalChain,
+        path: std::path::PathBuf,
+        failed: bool,
+    }
+    #[derive(Debug)]
+    pub enum PersistError { Block(BlockError), Io(io::Error), RecoveryRequired }
+    impl PersistentChain {
+        pub fn open(path: &Path, genesis: Hash) -> io::Result<Self> {
+            Ok(Self { chain: LocalChain::load(path, genesis)?, path: path.to_owned(), failed: false })
+        }
+        pub fn chain(&self) -> &LocalChain { &self.chain }
+        pub fn append(&mut self, block: Block) -> Result<(), PersistError> {
+            if self.failed { return Err(PersistError::RecoveryRequired); }
+            let mut next = self.chain.clone();
+            next.append(block).map_err(PersistError::Block)?;
+            if let Err(e) = next.save(&self.path) {
+                self.failed = true;
+                return Err(PersistError::Io(e));
+            }
+            self.chain = next;
+            Ok(())
+        }
+    }
     #[cfg(test)]
     mod tests {
         use super::*;
@@ -247,6 +313,10 @@ pub mod storage {
             assert_eq!(loaded.history(), c.history());
             assert_eq!(loaded.ledger(), c.ledger());
             assert!(LocalChain::load(&path, [0;32]).is_err());
+            let mut persistent = PersistentChain::open(&path, genesis).unwrap();
+            let b = persistent.chain().propose(vec![]).unwrap();
+            persistent.append(b).unwrap();
+            assert_eq!(LocalChain::load(&path, genesis).unwrap().history().len(), 4);
             let mut bytes = fs::read(&path).unwrap();
             bytes[10] ^= 1;
             fs::write(&path, bytes).unwrap();
