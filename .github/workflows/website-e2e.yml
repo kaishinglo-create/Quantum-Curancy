@@ -38,7 +38,7 @@ jobs:
             await expect(page).toHaveTitle(/QCY/);
             await expect(page.locator('h1')).toContainText('Digital money');
             await expect(page.locator('#developer')).toContainText('20/20');
-            await expect(page.locator('#developer')).toContainText('P2P-Build fehlgeschlagen');
+            await expect(page.locator('#developer')).toContainText('24/24');
             for(const id of ['vision','architecture','whitepaper','github','roadmap','developer','community','blog','qip','cooperation','brand','social']){
               await page.locator('nav a[href="#'+id+'"]').click();
               await expect(page.locator('#'+id)).toBeVisible();
