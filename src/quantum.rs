@@ -123,6 +123,12 @@ impl SignedChain {
         let genesis = h.finalize().into();
         Ok(Self { ledger, blocks: Vec::new(), tip: genesis, genesis })
     }
+    /// Signed transaction payloads at a one-based block height.
+    /// Genesis has no transaction block.
+    pub fn block_payloads(&self, height: u64) -> Option<&[Vec<u8>]> {
+        let index = usize::try_from(height.checked_sub(1)?).ok()?;
+        self.blocks.get(index).map(Vec::as_slice)
+    }
     pub fn tip(&self) -> Hash { self.tip }
     pub fn ledger(&self) -> &Ledger { &self.ledger }
     pub fn append(&mut self, parent: Hash, payloads: Vec<Vec<u8>>) -> Result<Hash, AuthError> {
@@ -301,6 +307,13 @@ pub mod disk {
             let restored = PersistentSignedChain::open(&path,[9;32],&allocations).unwrap();
             assert_eq!(restored.chain().tip(),tip);
             assert_eq!(restored.chain().ledger().account(&[2;32]).balance,20);
+            assert!(restored.chain().block_payloads(0).is_none());
+            assert!(restored.chain().block_payloads(2).is_none());
+            let payload = restored.chain().block_payloads(1).unwrap()[0].clone();
+            let mut restored = restored;
+            assert!(matches!(restored.append(tip, vec![payload]), Err(Error::Auth(AuthError::Ledger(LedgerError::WrongNonce)))));
+            assert_eq!(restored.chain().checkpoint(), Checkpoint { height: 1, tip });
+            assert_eq!(PersistentSignedChain::open(&path,[9;32],&allocations).unwrap().chain().checkpoint(), restored.chain().checkpoint());
             fs::remove_dir_all(dir).unwrap();
         }
     }
