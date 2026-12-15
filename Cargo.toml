@@ -6,6 +6,7 @@ edition = "2021"
 [features]
 default = []
 legacy-unsigned = []
+p2p = ["dep:libp2p", "dep:tokio", "dep:futures"]
 
 [dependencies]
 sha3 = "0.10"
@@ -17,3 +18,12 @@ getrandom = "0.4"
 zeroize = "1.8"
 
 rpassword = "7.4"
+
+libp2p = { version = "=0.56.0", default-features = false, features = ["tokio", "tcp", "noise", "yamux", "identify", "ping", "mdns", "macros", "ed25519"], optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal"], optional = true }
+futures = { version = "0.3", optional = true }
+
+[[bin]]
+name = "qcy-node"
+path = "src/bin/qcy-node.rs"
+required-features = ["p2p"]
