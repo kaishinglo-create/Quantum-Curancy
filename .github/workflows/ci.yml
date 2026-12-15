@@ -24,3 +24,6 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy
       - run: cargo +stable test --all-targets
       - run: cargo +stable clippy --all-targets -- -D warnings
+
+      - run: cargo +stable test --all-targets --features legacy-unsigned
+      - run: cargo +stable clippy --all-targets --features legacy-unsigned -- -D warnings
