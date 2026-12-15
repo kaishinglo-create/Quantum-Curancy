@@ -6,6 +6,10 @@ Status: consolidated development baseline, not a software release or launch auth
 
 ## Implementation checkpoint — 15 December 2026
 
+**Transaction propagation work package 01 (2026-12-15):** opt-in local genesis-bound signed GossipSub relay, ML-DSA-65 and ledger admission, bounded mempool, duplicate and wrong-chain rejection, three-node forwarding and core committed-nonce replay tests added. CI pending. No node-side chain advancement, durable replay protection across restarts, synchronization, consensus or public network. See [NETWORK-DEV.md](docs/NETWORK-DEV.md).
+
+
+
 **P2P follow-up (2026-12-15):** fixed E0507 by borrowing Identify data in the test pattern guard. Added Kademlia routing and local query test, signed development-topic GossipSub with bounded size and application validation, and opt-in persistent Unix node identities (private but unencrypted transport keys). Verified CI run 49628662785 (20/20 default, 20/20 legacy, 24/24 P2P, all Clippy checks passed; scoped macro compatibility allowance). No transaction relay, validator authorization, block sync, full egress isolation or post-quantum transport. See [NETWORK-DEV.md](docs/NETWORK-DEV.md).
 
 
