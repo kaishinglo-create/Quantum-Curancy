@@ -82,6 +82,8 @@ Architecture choices and version labels are proposals until validated. No mainne
 
 ## Part 2 — QCY Quantum Engine v0.2: Post-Quantum Cryptography & Wallet Security
 
+Implementation update: experimental RustCrypto ml-dsa 0.1.3 integration in src/quantum.rs, OS-random key generation, domain-separated SHA3-256 account IDs, canonical payload signing, sender binding and signed local ledger transitions. Dependency is not independently audited. Signed block validation, serialization, persistence, wallet key storage and independent security review remain open. CI checkout now explicitly initializes SHA-256 Git object format after observed SHA-1/SHA-256 mismatch; test results pending.
+
 Status: proposed research and implementation milestones. No cryptographic implementation or audit is claimed. This section expands the preliminary objectives in Part 1.3.
 
 ### 2.1 — Algorithm selection
