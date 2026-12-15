@@ -17,7 +17,7 @@ Terminal B:
 cargo run --features p2p --bin qcy-node -- --peer MULTIADDR_FROM_A
 ```
 
-Expected (not a recorded runtime result): peers connect, exchange Identify information and report ping round trips. Ctrl-C stops the process. Peer IDs are ephemeral.
+Expected (not a recorded runtime result): peers connect, exchange Identify information and report ping round trips. Ctrl-C stops the process. Peer IDs are ephemeral by default. A persistent transport identity is optional (see below).
 
 Default binding and dialing are IPv4 loopback only. Explicit --lan allows private IPv4 addresses and enables mDNS discovery; discovered addresses are printed, not automatically dialed. A LAN participant can spoof discovery or claim the QCY Identify string, so neither is validator authorization. Manual bootstrap addresses with expected peer IDs are recommended. Do not expose this prototype outside trusted test environments.
 
@@ -33,3 +33,16 @@ The two-node test uses OS-assigned loopback ports and a bounded timeout to check
 ## Security scope
 
 TCP + Noise + Yamux and ephemeral Ed25519 peer identity are classical transport primitives, not post-quantum channel authentication. ML-DSA-65 transaction signing and local mempool admission are separate; no remote transaction or block submission is wired up. Connection limits, persistent identity, genesis binding, Kademlia, GossipSub, synchronization, external checkpoints, DoS controls and BFT finality are future work. Public deployment remains NO-GO. CI evidence for this integration is pending.
+
+## Persistent identity and research messaging
+
+```sh
+mkdir -m 700 qcy-node-a
+cargo run --features p2p --bin qcy-node -- --identity qcy-node-a/node.key --listen /ip4/127.0.0.1/tcp/41001
+```
+
+The Unix-only identity file uses private permissions (0600), bounded reads, protobuf key encoding and no-overwrite publication. It is an **unencrypted classical transport key**, not an ML-DSA wallet key. Store it in a trusted, single-operator private directory, never in Git, and do not share it. A corrupt file is rejected rather than regenerated. Filesystem race hardening and encryption at rest remain open.
+
+Kademlia uses a QCY-specific protocol, in-memory routing, manual insertion of filtered Identify listen addresses and disabled periodic bootstrap. The local integration test performs an actual closest-peer lookup. This is not permissioned discovery or validator authorization. GossipSub uses strict signed-message validation, a fixed research greeting topic, bounded RPC size and application validation before forwarding; it does not relay transactions or blocks. The CLI filters explicit IPv4 addresses, but discovered DHT addresses are not a complete outbound firewall. Use an isolated local test network with OS-level egress restrictions; never connect to untrusted or public peers. 
+
+New CI cases: persistent identity roundtrip and corruption rejection, two-node DHT lookup and signed greeting delivery, plus existing Identify/Ping and address policy tests. Implementation committed; latest CI results must be checked before claiming acceptance.
