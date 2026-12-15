@@ -1,4 +1,23 @@
-# QCY Roadmap
+# Quantum Currency (QCY) — Roadmap 1.0
+
+Document version: 1.0 | 2026-12-15
+
+Status: consolidated development baseline, not a software release or launch authorization.
+
+## Vision and execution order
+
+QCY is an experimental digital currency project pursuing post-quantum resistance, decentralization, privacy and energy efficiency. These are design objectives, not verified guarantees.
+
+| Phase | Version | Milestone | Current status |
+| --- | --- | --- | --- |
+| 1 | v0.1 | Genesis Engine | Partial experimental ledger implementation; tests not verified |
+| 2 | v0.2 | Quantum Engine | Planned |
+| 3 | v0.3 | Network Engine | Planned |
+| 4 | v0.4 | Public Testnet | Planned |
+| 5 | v0.5 | Privacy Engine | Planned; research begins in parallel with core design |
+| 6 | v1.0 | Mainnet | Conditional on all prior gates |
+
+Each phase requires documented acceptance evidence before progression. No fixed mainnet date, real funds, token sale or approved token allocation. All performance and infrastructure targets remain provisional.
 
 ## Part 1 — QCY Genesis v0.1 Alpha
 
@@ -217,16 +236,16 @@ Relative to core readiness: month 1 infrastructure; months 2–3 private testnet
 
 References: [Docker](https://docs.docker.com/), [Prometheus](https://prometheus.io/), [Grafana](https://grafana.com/), [libp2p](https://github.com/libp2p/rust-libp2p), [CometBFT](https://github.com/cometbft/cometbft), [GitHub Actions](https://docs.github.com/en/actions). Based on available research summary, not the original full report.
 
-## Part 6 — QCY Privacy Engine v0.5: Post-Quantum Privacy & Selective Disclosure
+## Part 5 — QCY Privacy Engine v0.5: Post-Quantum Privacy & Selective Disclosure
 
-Status: research and implementation proposal. Despite its section number, Part 6 must precede Part 5 mainnet launch. Begin privacy architecture research during Parts 1–3, prototype during Part 4, and validate on a dedicated testnet before mainnet.
+Status: research and implementation proposal. Part 5 must be completed before Part 6 mainnet launch. Begin privacy architecture research during Parts 1–3, prototype during Part 4, and validate on a dedicated testnet before mainnet.
 
-### 6.1 — Technology evaluation
+### 5.1 — Technology evaluation
 - [ ] Evaluate stealth addresses, ring signatures, zero-knowledge proofs, zk-STARKs, confidential transactions, view keys and Tor/I2P network privacy.
 - [ ] Assess post-quantum security assumptions of each primitive and its composition; conventional elliptic-curve ring signatures, stealth addresses and commitments are not automatically quantum resistant.
 - [ ] Evaluate hash-based transparent proof systems, commitment schemes, proof sizes, verification costs and maintained audited libraries. Do not invent unreviewed cryptography.
 
-### 6.2 — Privacy architecture and wallet
+### 5.2 — Privacy architecture and wallet
 - [ ] Define threat model, privacy guarantees and limitations for sender, recipient, amount and network metadata protection.
 - [ ] Evaluate shielded transaction architecture and required changes to the account-based ledger, canonical encoding and consensus rules.
 - [ ] Design selective disclosure and scoped view keys for legitimate accounting, user consent and applicable legal obligations.
@@ -234,7 +253,7 @@ Status: research and implementation proposal. Despite its section number, Part 6
 - [ ] Evaluate network metadata leakage and optional Tor/I2P compatibility without claiming guaranteed anonymity.
 - [ ] Preserve independent transaction verification, authorization, replay protection and double-spend prevention.
 
-### 6.3 — Monetary integrity and security
+### 5.3 — Monetary integrity and security
 - [ ] Prove conservation of value and enforce the approved supply cap even when amounts are confidential; prevent hidden inflation, invalid amounts and arithmetic overflow.
 - [ ] Evaluate proof soundness, zero-knowledge properties, quantum security margins, setup assumptions and cryptographic agility.
 - [ ] Assess blockchain analysis, address linkage, timing correlation, anonymity-set limitations and wallet metadata leakage.
@@ -242,17 +261,17 @@ Status: research and implementation proposal. Despite its section number, Part 6
 - [ ] Benchmark proof generation and verification, bandwidth, storage, energy and denial-of-service resistance.
 - [ ] Obtain independent privacy and cryptographic audits, remediate findings and retest.
 
-### 6.4 — Legal and ethical review
+### 5.4 — Legal and ethical review
 - [ ] Obtain qualified German/EU legal advice on MiCA, applicable AML rules, transfer-of-funds requirements, GDPR and restrictions relevant to anonymity-enhancing assets and regulated service providers.
 - [ ] Assess the EU AML Regulation (EU 2024/1624), including Article 79 and its applicability dates, and implications for custody, exchange and listing.
 - [ ] Assess data minimization, immutable ledger data, selective disclosure and user rights; selective disclosure alone does not establish compliance.
 - [ ] Document legitimate privacy use cases, limitations and legal sign-off before production deployment.
 
-### 6.5 — Release gates and sequencing
+### 5.5 — Release gates and sequencing
 - [ ] Complete privacy design and threat model before finalizing core transaction formats.
 - [ ] Prototype and test using valueless test tokens only; repeat relevant Part 4 benchmarks and security tests with privacy enabled.
 - [ ] Publish privacy specifications, audit results, limitations and explicit go/no-go decision.
-- [ ] Complete Part 6 implementation and mandatory security/legal gates before Part 5 mainnet launch; defer launch if gates fail.
+- [ ] Complete Part 5 implementation and mandatory security/legal gates before Part 6 mainnet launch; defer launch if gates fail.
 
 Execution order: Genesis v0.1 → Quantum Engine v0.2 → Network Engine v0.3 → Public Testnet v0.4 → Privacy Engine v0.5 → Mainnet v1.0. Privacy research starts earlier in parallel.
 
@@ -260,11 +279,11 @@ References: [NIST post-quantum cryptography](https://csrc.nist.gov/projects/post
 
 Privacy, post-quantum resistance, decentralization and energy efficiency are design objectives, not established guarantees. No claim of complete anonymity or legal compliance.
 
-## Part 5 — QCY Mainnet v1.0: Production Network, Tokenomics & Decentralized Governance
+## Part 6 — QCY Mainnet v1.0: Production Network, Tokenomics & Decentralized Governance
 
 Status: conditional planning proposal, not an approved launch or a completed research report. No real assets until technical, legal and governance gates are satisfied.
 
-### 5.1 — Production infrastructure
+### 6.1 — Production infrastructure
 | Component | Proposed initial target |
 | --- | ---: |
 | Independent validators | 16 |
@@ -279,7 +298,7 @@ Status: conditional planning proposal, not an approved launch or a completed res
 - [ ] Validate BFT quorum and membership rules; 16 equal-weight validators can tolerate five Byzantine validators under appropriate protocol assumptions.
 - [ ] Publish audited wallets, explorers, RPC and reproducible signed releases.
 
-### 5.2 — Proposed tokenomics
+### 6.2 — Proposed tokenomics
 | Allocation | Share | QCY |
 | --- | ---: | ---: |
 | Public distribution | 75% | 750,000,000 |
@@ -293,14 +312,14 @@ Status: conditional planning proposal, not an approved launch or a completed res
 - [ ] Verify genesis allocations and supply invariants; publish allocation methodology and conflicts of interest.
 - [ ] No guaranteed returns, price promises, token sale or automatic testnet conversion authorized by this roadmap.
 
-### 5.3 — Governance
+### 6.3 — Governance
 - [ ] Establish transparent QCY Improvement Proposals (QIP), public discussion, voting rules, quorum and conflict-of-interest policies.
 - [ ] Define validator admission/removal, voting weights and decentralization milestones.
 - [ ] Establish audited treasury controls, public reporting and separation of duties.
 - [ ] Define protocol upgrades, cryptographic migration and downgrade protection.
 - [ ] Define narrowly scoped emergency powers, time limits, accountability and incident recovery; test procedures.
 
-### 5.4 — Germany and EU legal readiness
+### 6.4 — Germany and EU legal readiness
 - [ ] Obtain qualified legal advice on QCY classification under MiCA (Regulation EU 2023/1114), including possible alternative financial-instrument regimes.
 - [ ] Assess legal entity, public offering, admission to trading, applicable whitepaper notification/publication, marketing and consumer protection obligations and exemptions.
 - [ ] Assess BaFin authorization requirements for issuer and any crypto-asset services, including custody or exchange; do not assume decentralization creates an exemption.
@@ -309,8 +328,8 @@ Status: conditional planning proposal, not an approved launch or a completed res
 
 References: [MiCA regulation](https://eur-lex.europa.eu/eli/reg/2023/1114/oj), [BaFin cryptoasset services](https://bafin.de/EN/unternehmen-maerkte/erlaubnis-registrierung/geschaefte-krypto/kryptowerte-dienstleistungen/kryptowerte-dienstleistungen_node_en.html).
 
-### 5.5 — Security and launch gates
-- [ ] Complete Part 6 Privacy Engine v0.5 implementation, testnet validation, independent audits and legal review before mainnet.
+### 6.5 — Security and launch gates
+- [ ] Complete Part 5 Privacy Engine v0.5 implementation, testnet validation, independent audits and legal review before mainnet.
 - [ ] Complete public testnet and publish final report.
 - [ ] Obtain independent post-quantum cryptography, ledger, consensus, wallet and network audits; remediate critical/high findings and retest.
 - [ ] Perform formal consensus analysis, adversarial testing, supply invariant checks and reproducible build verification.
@@ -323,17 +342,6 @@ References: [MiCA regulation](https://eur-lex.europa.eu/eli/reg/2023/1114/oj), [
 
 All numerical targets, allocations and architecture choices remain provisional. No guarantee of quantum resistance, decentralization, regulatory compliance or production readiness.
 
-## Genesis v0.1.0
-- [ ] Define transaction encoding and threat model
-- [ ] Evaluate ML-DSA libraries in Rust
-- [ ] Implement local ledger and wallet
-- [ ] Test replay, overflow and double spending
+## Roadmap maintenance
 
-## Testnet
-- [ ] Evaluate consensus and network adversarial behavior
-- [ ] Independent security review
-
-## Mainnet
-- [ ] Legal review, governance and security audits
-
-No real funds until independently reviewed.
+The detailed phase checklists above supersede the original short Genesis, Testnet and Mainnet checklist. Track implementation evidence in commits, CI results, test reports and independent audits. Changes to scope, numerical targets and launch gates require documented review. No real funds until independently reviewed.
