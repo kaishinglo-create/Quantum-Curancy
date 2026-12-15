@@ -1,12 +1,14 @@
 <div align="center">
 
+![Quantum Currency — experimental protocol research](docs/assets/qcy-banner.svg)
+
 # QUANTUM CURRENCY · QCY
 
 ### Digital money for the post-quantum era
 
 **Post-Quantum · Decentralized · Private by Design · Energy-Efficient**
 
-[Roadmap 1.0](ROADMAP.md) · [Whitepaper](WHITEPAPER.md) · [Security](SECURITY.md) · [Tokenomics](TOKENOMICS.md) · [Technical audit](AUDIT-2026-12-15.md) · [CI results](../../actions)
+[Roadmap 1.0](ROADMAP.md) · [Whitepaper](WHITEPAPER.md) · [Security](SECURITY.md) · [Tokenomics](TOKENOMICS.md) · [Technical audit](AUDIT-2026-12-15.md) · [CI results](https://github.com/kaishinglo-create/Quantum-Curancy/actions)
 
 ![Status](https://img.shields.io/badge/status-experimental%20research-orange)
 ![Language](https://img.shields.io/badge/language-Rust-000000)
@@ -16,6 +18,16 @@
 </div>
 
 > **Research software — not a financial product.** QCY is an experimental digital currency protocol. There is no live mainnet, authorized token sale, guaranteed anonymity, proven quantum resistance or investment promise. Do not use this software with real assets.
+
+## Explore QCY
+
+| Discover | Build | Verify |
+| --- | --- | --- |
+| [Vision](#1-vision) | [System architecture](#3-system-architecture) | [Verified baseline](#10-verified-development-baseline) |
+| [Privacy research](#7-privacy-vision) | [Developer quick start](#11-developer-quick-start) | [CI runs](https://github.com/kaishinglo-create/Quantum-Curancy/actions) |
+| [Whitepaper](WHITEPAPER.md) | [Roadmap 1.0](ROADMAP.md) | [Technical audit](AUDIT-2026-12-15.md) |
+
+**Current development focus:** isolate the legacy unsigned APIs, add CLI transaction signing and trusted rollback checkpoints, then begin the P2P network prototype. These milestones are not yet completed. All work remains restricted to experimental, valueless local development.
 
 ## 1. Vision
 
@@ -228,7 +240,7 @@ See [ROADMAP.md](ROADMAP.md) for detailed acceptance criteria and dependencies. 
 
 ## 10. Verified development baseline
 
-As of 15 December 2026, the latest verified baseline is commit `f7d559d`, [CI run 22](../../actions/runs/49620070852).
+As of 15 December 2026, the latest verified baseline is commit `f7d559d`, [CI run 22](https://github.com/kaishinglo-create/Quantum-Curancy/actions/runs/49620070852).
 
 | Quality gate | Result |
 | --- | --- |
