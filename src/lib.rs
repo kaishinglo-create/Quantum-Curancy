@@ -47,9 +47,8 @@ impl Ledger {
     }
     pub fn supply(&self) -> u64 { self.supply }
     pub fn account(&self, id: &AccountId) -> Account { self.accounts.get(id).copied().unwrap_or_default() }
-    /// Experimental unsigned state transition. NOT safe for untrusted input.
-    /// Caller authentication is not implemented. Never use with real assets.
-    pub fn apply_unsigned(&mut self, chain_id: [u8; 32], sender: AccountId, receiver: AccountId, amount: u64, nonce: u64) -> Result<(), LedgerError> {
+    /// Internal balance transition. Only call after authentication, except in legacy tests.
+    fn apply_unsigned(&mut self, chain_id: [u8; 32], sender: AccountId, receiver: AccountId, amount: u64, nonce: u64) -> Result<(), LedgerError> {
         if chain_id != self.chain_id { return Err(LedgerError::WrongChain); }
         if sender == receiver { return Err(LedgerError::InvalidTransfer); }
         let from = self.accounts.get(&sender).copied().ok_or(LedgerError::UnknownSender)?;
