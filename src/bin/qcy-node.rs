@@ -6,6 +6,8 @@ use std::{error::Error, io, time::Duration};
 const PROTOCOL: &str = "/qcy/dev/0.3";
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
+// libp2p 0.56 derive emits unreachable code for uninhabited handler events.
+#[allow(unreachable_code)]
 #[derive(NetworkBehaviour)]
 #[behaviour(to_swarm = "NodeEvent")]
 struct Behaviour {
@@ -141,7 +143,7 @@ mod tests {
         assert!(options(Vec::<String>::new()).is_ok());
     }
     fn identified(e: NodeEvent, expected: libp2p::PeerId) -> bool {
-        matches!(e, NodeEvent::Identify(i) if matches!(*i, identify::Event::Received { peer_id, info, .. } if peer_id == expected && info.protocol_version == PROTOCOL))
+        matches!(e, NodeEvent::Identify(i) if matches!(i.as_ref(), identify::Event::Received { peer_id, info, .. } if *peer_id == expected && info.protocol_version == PROTOCOL))
     }
     #[tokio::test]
     async fn two_loopback_nodes_identify_and_ping() {
