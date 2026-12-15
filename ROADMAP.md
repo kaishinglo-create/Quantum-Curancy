@@ -6,6 +6,10 @@ Status: consolidated development baseline, not a software release or launch auth
 
 ## Implementation checkpoint — 15 December 2026
 
+**P2P follow-up (2026-12-15):** fixed E0507 by borrowing Identify data in the test pattern guard. Added Kademlia routing and local query test, signed development-topic GossipSub with bounded size and application validation, and opt-in persistent Unix node identities (private but unencrypted transport keys). Tests committed; CI not yet verified. No transaction relay, validator authorization, block sync, full egress isolation or post-quantum transport. See [NETWORK-DEV.md](docs/NETWORK-DEV.md).
+
+
+
 **Network transport update (2026-12-15):** Previous authenticated admission baseline passed CI run 49625087984 (20/20 tests in each of default and legacy builds; strict Clippy passed). Added opt-in libp2p 0.56 node CLI with ephemeral Ed25519 identity, TCP/Noise/Yamux, Identify, Ping and optional private-LAN mDNS discovery. Default loopback only; discovered LAN peers are reported, manual bootstrap required. Two-node loopback integration and address-policy tests added to CI; new run pending. No transaction relay, post-quantum channel, persistent peer identity, Kademlia, consensus or public network. See [network development guide](docs/NETWORK-DEV.md).
 
 
