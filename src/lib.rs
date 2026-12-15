@@ -88,3 +88,5 @@ mod ledger_tests {
 pub mod block;
 
 pub mod quantum;
+
+pub mod network;
