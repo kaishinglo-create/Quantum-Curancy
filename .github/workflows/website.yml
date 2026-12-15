@@ -1,0 +1,38 @@
+name: Website Browser CI
+on:
+  push:
+    paths:
+      - 'docs/**'
+      - 'tests/website/**'
+      - '.github/workflows/website.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'tests/website/**'
+      - '.github/workflows/website.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact SHA-256 Git commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          GIT_TERMINAL_PROMPT=0 git -c "http.extraHeader=Authorization: Basic $auth" fetch --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install pinned browser test runner
+        run: npm install --no-save --no-package-lock --ignore-scripts @playwright/test@1.58.2
+      - name: Install Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Research Lab regression suite
+        run: npx --no-install playwright test tests/website/research.spec.cjs --workers=2 --retries=0 --reporter=list
