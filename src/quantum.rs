@@ -94,6 +94,7 @@ impl SignedTransaction {
 
 /// Authenticated block history, separate from the legacy unsigned prototype.
 /// Each block commits to its parent, height and complete signed payloads.
+#[derive(Clone)]
 pub struct SignedChain {
     ledger: Ledger,
     blocks: Vec<Vec<Vec<u8>>>,
@@ -161,7 +162,7 @@ impl SignedChain {
             rest = rest.get(8..)?;
             if n > 1024 || n > (rest.len()/SIGNED_BYTES) as u64 { return None; }
             let size = n as usize * SIGNED_BYTES;
-            let txs = rest[..size].chunks_exact(SIGNED_BYTES).map(|x| x.to_vec()).collect();
+            let txs = rest[..size].as_chunks::<SIGNED_BYTES>().0.iter().map(|x| x.to_vec()).collect();
             result.append(result.tip, txs).ok()?;
             rest = &rest[size..];
         }
@@ -186,5 +187,78 @@ mod signed_chain_tests {
         let restored = SignedChain::restore([9;32], &allocations, &snapshot).unwrap();
         assert_eq!(restored.tip(),c.tip());
         assert_eq!(restored.ledger(),c.ledger());
+    }
+}
+
+pub mod disk {
+    use super::*;
+    use std::{fs::{self, File, OpenOptions}, io::{self, Read, Write}, path::{Path, PathBuf}};
+    const LIMIT: usize = 64 * 1024 * 1024;
+    fn invalid() -> io::Error { io::Error::new(io::ErrorKind::InvalidData, "invalid signed snapshot") }
+    pub struct PersistentSignedChain { chain: SignedChain, path: PathBuf, failed: bool }
+    #[derive(Debug)]
+    pub enum Error { Auth(AuthError), Io(io::Error), RecoveryRequired }
+    fn save(chain: &SignedChain, path: &Path) -> io::Result<()> {
+        let bytes = chain.snapshot();
+        if bytes.len() > LIMIT { return Err(invalid()); }
+        let mut name = path.as_os_str().to_os_string();
+        name.push(".signed.tmp");
+        let temp = PathBuf::from(name);
+        let mut file = OpenOptions::new().write(true).create_new(true).open(&temp)?;
+        let result = (|| {
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&temp, path)?;
+            #[cfg(unix)]
+            File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))?.sync_all()?;
+            Ok(())
+        })();
+        if result.is_err() { let _ = fs::remove_file(&temp); }
+        result
+    }
+    impl PersistentSignedChain {
+        /// Single writer only. Caller must exclusively own the path.
+        pub fn create(path: &Path, chain: Hash, allocations: &[(AccountId,u64)]) -> io::Result<Self> {
+            if path.try_exists()? { return Err(io::Error::from(io::ErrorKind::AlreadyExists)); }
+            let chain = SignedChain::genesis(chain, allocations).map_err(|_| invalid())?;
+            save(&chain, path)?;
+            Ok(Self { chain, path: path.to_owned(), failed: false })
+        }
+        pub fn open(path: &Path, chain: Hash, allocations: &[(AccountId,u64)]) -> io::Result<Self> {
+            let mut bytes = Vec::new();
+            File::open(path)?.take((LIMIT+1) as u64).read_to_end(&mut bytes)?;
+            let chain = SignedChain::restore(chain, allocations, &bytes).ok_or_else(invalid)?;
+            Ok(Self { chain, path: path.to_owned(), failed: false })
+        }
+        pub fn chain(&self) -> &SignedChain { &self.chain }
+        pub fn append(&mut self, parent: Hash, txs: Vec<Vec<u8>>) -> Result<Hash, Error> {
+            if self.failed { return Err(Error::RecoveryRequired); }
+            let mut next = self.chain.clone();
+            let tip = next.append(parent, txs).map_err(Error::Auth)?;
+            if let Err(e) = save(&next, &self.path) { self.failed = true; return Err(Error::Io(e)); }
+            self.chain = next;
+            Ok(tip)
+        }
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn durable_signed_append() {
+            let dir = std::env::temp_dir().join(format!("qcy-signed-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+            fs::create_dir(&dir).unwrap();
+            let path = dir.join("chain");
+            let w = Wallet::generate();
+            let allocations = [(w.address(),100)];
+            let mut c = PersistentSignedChain::create(&path,[9;32],&allocations).unwrap();
+            let tx = w.sign([9;32],[2;32],20,0).unwrap().encode([9;32]);
+            let tip = c.append(c.chain().tip(),vec![tx]).unwrap();
+            drop(c);
+            let restored = PersistentSignedChain::open(&path,[9;32],&allocations).unwrap();
+            assert_eq!(restored.chain().tip(),tip);
+            assert_eq!(restored.chain().ledger().account(&[2;32]).balance,20);
+            fs::remove_dir_all(dir).unwrap();
+        }
     }
 }
