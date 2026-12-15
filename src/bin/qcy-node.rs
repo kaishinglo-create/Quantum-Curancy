@@ -1,7 +1,10 @@
-//! Local development transport. No consensus, transaction relay or PQ transport claim.
+//! Local development transport and opt-in transaction relay. No consensus or PQ transport claim.
 use futures::StreamExt;
 use libp2p::{gossipsub, kad, identify, identity, mdns, multiaddr::Protocol, noise, ping, swarm::{behaviour::toggle::Toggle, NetworkBehaviour, SwarmEvent}, tcp, yamux, Multiaddr, Swarm, SwarmBuilder};
 use std::{error::Error, io, path::{Path, PathBuf}, time::Duration};
+
+#[path = "qcy-node/relay.rs"]
+mod relay;
 
 const PROTOCOL: &str = "/qcy/dev/0.3";
 const TOPIC: &str = "qcy/dev/0.3/hello";
@@ -60,7 +63,7 @@ fn build(lan: bool, key: identity::Keypair) -> Result<Swarm<Behaviour>> {
     dht.set_mode(Some(kad::Mode::Server));
     let config = gossipsub::ConfigBuilder::default()
         .validation_mode(gossipsub::ValidationMode::Strict)
-        .max_transmit_size(4096)
+        .max_transmit_size(16384)
         .heartbeat_interval(Duration::from_millis(500))
         .validate_messages()
         .build().map_err(|e| invalid(&e.to_string()))?;
@@ -145,12 +148,14 @@ fn load_identity(_: &Path) -> Result<identity::Keypair> {
     Err(invalid("Persistent node identities currently require Unix").into())
 }
 
-struct Options { listen: Multiaddr, peers: Vec<Multiaddr>, lan: bool, identity: Option<PathBuf> }
+struct Options { listen: Multiaddr, peers: Vec<Multiaddr>, lan: bool, identity: Option<PathBuf>, genesis: Option<PathBuf>, submit: Option<PathBuf> }
 fn options(args: impl IntoIterator<Item = String>) -> Result<Options> {
     let mut listen = "/ip4/127.0.0.1/tcp/0".parse()?;
     let mut peers = Vec::new();
     let mut lan = false;
     let mut identity = None;
+    let mut genesis = None;
+    let mut submit = None;
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -161,18 +166,34 @@ fn options(args: impl IntoIterator<Item = String>) -> Result<Options> {
             }
             "--lan" => lan = true,
             "--identity" => identity = Some(PathBuf::from(args.next().ok_or_else(|| invalid("Missing identity file"))?)),
-            _ => return Err(invalid("Usage: qcy-node [--listen MULTIADDR] [--peer MULTIADDR] [--lan] [--identity FILE]").into()),
+            "--genesis" => genesis = Some(PathBuf::from(args.next().ok_or_else(|| invalid("Missing genesis file"))?)),
+            "--submit" => submit = Some(PathBuf::from(args.next().ok_or_else(|| invalid("Missing signed transaction file"))?)),
+            _ => return Err(invalid("Usage: qcy-node [--listen MULTIADDR] [--peer MULTIADDR] [--lan] [--identity FILE] [--genesis FILE [--submit FILE]]").into()),
         }
     }
     if !allowed(&listen,lan,false) || peers.iter().any(|a| !allowed(a,lan,true)) {
         return Err(invalid("Only loopback or explicit --lan private IPv4 TCP addresses are permitted").into());
     }
-    Ok(Options { listen, peers, lan, identity })
+    if submit.is_some() && genesis.is_none() { return Err(invalid("--submit requires --genesis").into()); }
+    if genesis.is_some() && (lan || peers.iter().any(|a| !matches!(a.iter().last(), Some(Protocol::P2p(_))))) {
+        return Err(invalid("Transaction relay requires loopback and explicit bootstrap peer IDs").into());
+    }
+    Ok(Options { listen, peers, lan, identity, genesis, submit })
 }
 
 async fn run(o: Options) -> Result<()> {
     let key = match &o.identity { Some(path) => load_identity(path)?, None => identity::Keypair::generate_ed25519() };
     let mut swarm = build(o.lan, key)?;
+    let mut relay = o.genesis.as_deref().map(relay::load).transpose()?;
+    let mut outgoing = o.submit.as_deref().map(relay::load_tx).transpose()?;
+    if let Some(r) = relay.as_mut() {
+        swarm.behaviour_mut().gossip.subscribe(&r.topic())?;
+        if let Some(bytes) = outgoing.as_ref() {
+            r.admit(bytes).map_err(|e| invalid(&format!("Local transaction rejected: {e:?}")))?;
+        }
+        println!("Local research transaction relay: no finality; pending {}",r.len());
+    }
+    let mut publish_tick = tokio::time::interval(Duration::from_secs(2));
     println!("QCY experimental transport; no real assets. Peer ID: {}",swarm.local_peer_id());
     swarm.listen_on(o.listen)?;
     for peer in o.peers { swarm.dial(peer)?; }
@@ -181,6 +202,14 @@ async fn run(o: Options) -> Result<()> {
     loop {
         tokio::select! {
             result = &mut stop => { result?; return Ok(()); }
+            _ = publish_tick.tick(), if outgoing.is_some() => {
+                if let (Some(r),Some(bytes)) = (relay.as_ref(),outgoing.as_ref()) {
+                    if swarm.behaviour_mut().gossip.publish(r.topic(),bytes.clone()).is_ok() {
+                        outgoing = None;
+                        println!("Local signed transaction queued for gossip; delivery and finality not confirmed");
+                    }
+                }
+            }
             event = swarm.select_next_some() => match event {
                 SwarmEvent::NewListenAddr { address, .. } => println!("Listening: {}/p2p/{}",address,swarm.local_peer_id()),
                 SwarmEvent::ConnectionEstablished { peer_id, .. } => println!("Connected: {peer_id}"),
@@ -212,7 +241,13 @@ async fn run(o: Options) -> Result<()> {
                     }
                     gossipsub::Event::Message { propagation_source, message_id, message } => {
                         let valid = message.data == HELLO && message.topic == gossipsub::IdentTopic::new(TOPIC).hash();
-                        let acceptance = if valid { gossipsub::MessageAcceptance::Accept } else { gossipsub::MessageAcceptance::Reject };
+                        let acceptance = if valid {
+                            gossipsub::MessageAcceptance::Accept
+                        } else if let Some(r) = relay.as_mut() {
+                            let result = r.validate(&message);
+                            println!("Local transaction admission: {result:?}; pending {}",r.len());
+                            result
+                        } else { gossipsub::MessageAcceptance::Reject };
                         swarm.behaviour_mut().gossip.report_message_validation_result(&message_id,&propagation_source,acceptance);
                         if valid { println!("Signed development greeting received from {propagation_source}"); }
                     }
@@ -243,6 +278,9 @@ mod tests {
         assert!(options(["--listen".into(),"/ip4/192.168.1.10/tcp/0".into()]).is_err());
         assert!(options(["--lan".into(),"--listen".into(),"/ip4/192.168.1.10/tcp/0".into()]).is_ok());
         assert!(options(Vec::<String>::new()).is_ok());
+        assert!(options(["--submit".into(),"tx".into()]).is_err());
+        assert!(options(["--genesis".into(),"g".into(),"--lan".into()]).is_err());
+        assert!(options(["--genesis".into(),"g".into(),"--peer".into(),"/ip4/127.0.0.1/tcp/41001".into()]).is_err());
     }
     #[cfg(unix)]
     #[test]
@@ -305,6 +343,81 @@ mod tests {
                 }
             }
         }).await.expect("DHT and gossip test timed out");
+    }
+    #[tokio::test]
+    async fn three_nodes_relay_validated_mldsa_transaction() {
+        use qcy_core::quantum::Wallet;
+        tokio::time::timeout(Duration::from_secs(30),async {
+            let w = Wallet::generate();
+            let genesis = relay::fixture([9;32],w.address(),100);
+            let mut ra = relay::Relay::from_genesis(&genesis).unwrap();
+            let mut rb = relay::Relay::from_genesis(&genesis).unwrap();
+            let mut rc = relay::Relay::from_genesis(&genesis).unwrap();
+            let topic = ra.topic();
+            let bytes = w.sign([9;32],[2;32],20,0).unwrap().encode([9;32]);
+            ra.admit(&bytes).unwrap();
+            let mut a = build(false, identity::Keypair::generate_ed25519()).unwrap();
+            let mut b = build(false, identity::Keypair::generate_ed25519()).unwrap();
+            let mut c = build(false, identity::Keypair::generate_ed25519()).unwrap();
+            let aid = *a.local_peer_id();
+            let bid = *b.local_peer_id();
+            let cid = *c.local_peer_id();
+            for node in [&mut a,&mut b,&mut c] {
+                node.behaviour_mut().gossip.subscribe(&topic).unwrap();
+            }
+            // Explicit peer edges make the line topology deterministic; A and C never dial.
+            a.behaviour_mut().gossip.add_explicit_peer(&bid);
+            b.behaviour_mut().gossip.add_explicit_peer(&aid);
+            b.behaviour_mut().gossip.add_explicit_peer(&cid);
+            c.behaviour_mut().gossip.add_explicit_peer(&bid);
+            b.listen_on("/ip4/127.0.0.1/tcp/0".parse().unwrap()).unwrap();
+            let addr = loop {
+                if let SwarmEvent::NewListenAddr { address,.. } = b.select_next_some().await { break address; }
+            }.with(Protocol::P2p(bid));
+            a.dial(addr.clone()).unwrap();
+            c.dial(addr).unwrap();
+            let (mut ab,mut bc,mut sent) = (false,false,false);
+            while rc.len() == 0 {
+                tokio::select! {
+                    e = a.select_next_some() => if let SwarmEvent::Behaviour(NodeEvent::Gossip(e)) = e {
+                        if let gossipsub::Event::Subscribed { peer_id, topic: t } = *e {
+                            ab |= peer_id == bid && t == topic.hash();
+                        }
+                    },
+                    e = b.select_next_some() => if let SwarmEvent::Behaviour(NodeEvent::Gossip(e)) = e {
+                        match *e {
+                            gossipsub::Event::Subscribed { peer_id, topic: t } => bc |= peer_id == cid && t == topic.hash(),
+                            gossipsub::Event::Message { propagation_source,message_id,message } => {
+                                assert_eq!(message.data,bytes);
+                                assert_eq!(propagation_source,aid);
+                                let acceptance = rb.validate(&message);
+                                assert!(matches!(acceptance,gossipsub::MessageAcceptance::Accept));
+                                assert!(b.behaviour_mut().gossip.report_message_validation_result(&message_id,&propagation_source,acceptance));
+                            }
+                            _ => {}
+                        }
+                    },
+                    e = c.select_next_some() => if let SwarmEvent::Behaviour(NodeEvent::Gossip(e)) = e {
+                        if let gossipsub::Event::Message { propagation_source,message_id,message } = *e {
+                            assert_eq!(propagation_source,bid);
+                            assert_eq!(message.source,Some(aid));
+                            assert_eq!(message.data,bytes);
+                            let acceptance = rc.validate(&message);
+                            assert!(matches!(acceptance,gossipsub::MessageAcceptance::Accept));
+                            c.behaviour_mut().gossip.report_message_validation_result(&message_id,&propagation_source,acceptance);
+                        }
+                    }
+                }
+                if ab && bc && !sent && a.behaviour_mut().gossip.publish(&topic,bytes.clone()).is_ok() {
+                    sent = true;
+                }
+            }
+            assert_eq!(ra.len(),1);
+            assert_eq!(rb.len(),1);
+            assert_eq!(rc.len(),1);
+            assert!(rb.admit(&bytes).is_err());
+            assert!(rc.admit(&bytes).is_err());
+        }).await.expect("three-node signed transaction relay timed out");
     }
     #[tokio::test]
     async fn two_loopback_nodes_identify_and_ping() {
