@@ -6,11 +6,11 @@ Status: consolidated development baseline, not a software release or launch auth
 
 ## Implementation checkpoint — 15 December 2026
 
-**P2P follow-up (2026-12-15):** fixed E0507 by borrowing Identify data in the test pattern guard. Added Kademlia routing and local query test, signed development-topic GossipSub with bounded size and application validation, and opt-in persistent Unix node identities (private but unencrypted transport keys). Tests committed; CI not yet verified. No transaction relay, validator authorization, block sync, full egress isolation or post-quantum transport. See [NETWORK-DEV.md](docs/NETWORK-DEV.md).
+**P2P follow-up (2026-12-15):** fixed E0507 by borrowing Identify data in the test pattern guard. Added Kademlia routing and local query test, signed development-topic GossipSub with bounded size and application validation, and opt-in persistent Unix node identities (private but unencrypted transport keys). Verified CI run 49628662785 (20/20 default, 20/20 legacy, 24/24 P2P, all Clippy checks passed; scoped macro compatibility allowance). No transaction relay, validator authorization, block sync, full egress isolation or post-quantum transport. See [NETWORK-DEV.md](docs/NETWORK-DEV.md).
 
 
 
-**Network transport update (2026-12-15):** Previous authenticated admission baseline passed CI run 49625087984 (20/20 tests in each of default and legacy builds; strict Clippy passed). Added opt-in libp2p 0.56 node CLI with ephemeral Ed25519 identity, TCP/Noise/Yamux, Identify, Ping and optional private-LAN mDNS discovery. Default loopback only; discovered LAN peers are reported, manual bootstrap required. Two-node loopback integration and address-policy tests added to CI; new run pending. No transaction relay, post-quantum channel, persistent peer identity, Kademlia, consensus or public network. See [network development guide](docs/NETWORK-DEV.md).
+**Network transport update (2026-12-15):** Previous authenticated admission baseline passed CI run 49625087984 (20/20 tests in each of default and legacy builds; strict Clippy passed). Added opt-in libp2p 0.56 node CLI with ephemeral Ed25519 identity, TCP/Noise/Yamux, Identify, Ping and optional private-LAN mDNS discovery. Default loopback only; discovered LAN peers are reported, manual bootstrap required. Two-node loopback and address-policy tests passed in CI 49628662785. Kademlia, signed development-topic GossipSub and persistent Unix peer identity also tested. No transaction relay, post-quantum channel, consensus or public network. See [network development guide](docs/NETWORK-DEV.md).
 
 
 
@@ -18,7 +18,7 @@ Status: consolidated development baseline, not a software release or launch auth
 - Default builds exclude the legacy unsigned block and snapshot engine. Legacy experiments are available only in unit tests or with the explicit `legacy-unsigned` Cargo feature. The raw ledger mutation method is private.
 - Unix CLI supports offline `wallet sign FILE CHAIN_HEX RECEIVER_HEX AMOUNT NONCE DEST` with input checks, signature self-verification and non-overwriting file output. It does not submit transactions or check the current balance/nonce.
 - Signed snapshots support exact-tip `open_at_checkpoint` validation against an externally trusted checkpoint. Older, newer and divergent histories are rejected. The ordinary open API does not prevent rollback. External checkpoint storage, atomic coordination and crash recovery policy remain open.
-- Network Engine v0.3 has a local admission prototype: fixed envelope length, authenticated ledger validation, maximum 256 pending transactions, one pending transaction per sender and stale-tip rejection. No P2P transport, discovery, synchronization or consensus yet.
+- Network Engine v0.3 has a local admission prototype: fixed envelope length, authenticated ledger validation, maximum 256 pending transactions, one pending transaction per sender and stale-tip rejection. Local P2P transport and discovery now tested; no transaction relay, synchronization or consensus yet.
 - CI now checks default and legacy-feature builds, including strict Clippy. New tests are committed; no new successful test result is claimed.
 
 Last verified pre-hardening reference: [CI run 49624473428](https://github.com/kaishinglo-create/Quantum-Curancy/actions/runs/49624473428). Mainnet remains NO-GO.
@@ -31,7 +31,7 @@ QCY is an experimental digital currency project pursuing post-quantum resistance
 | --- | --- | --- | --- |
 | 1 | v0.1 | Genesis Engine | Prototype tested; additional hardening pending CI |
 | 2 | v0.2 | Quantum Engine | Signed history, encrypted wallet and CLI prototype; latest hardening pending CI |
-| 3 | v0.3 | Network Engine | Local admission tested; local P2P prototype committed, CI pending; consensus planned |
+| 3 | v0.3 | Network Engine | Local admission, transport, DHT, signed development gossip and identity persistence tested; transaction relay and consensus planned |
 | 4 | v0.4 | Public Testnet | Planned |
 | 5 | v0.5 | Privacy Engine | Planned; research begins in parallel with core design |
 | 6 | v1.0 | Mainnet | Conditional on all prior gates |
