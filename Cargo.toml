@@ -5,3 +5,4 @@ edition = "2021"
 
 [dependencies]
 sha3 = "0.10"
+ml-dsa = { version = "=0.1.3", features = ["getrandom", "zeroize"] }
