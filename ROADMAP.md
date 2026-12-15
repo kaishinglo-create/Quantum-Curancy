@@ -41,7 +41,7 @@ The proposed cap of 1,000,000,000 integer units is provisional; denomination and
 
 ### 1.2 — QCY Block Engine v0.1
 
-Implementation update: experimental SHA3-256 local block engine, deterministic genesis, state commitment, parent linkage, height checks and atomic state transitions are committed in src/block.rs. Unit tests and CI workflow are added; execution results are not yet verified. Only the tip is retained in memory; persistence, authenticated transactions, canonical wire encoding and consensus remain open. No untrusted input or real assets.
+Implementation update: experimental SHA3-256 local block engine, deterministic genesis, state commitment, parent linkage, height checks and atomic state transitions are committed in src/block.rs. Unit tests and CI workflow are added; execution results are not yet verified. Full in-memory history and versioned local snapshot save/load with checksum, trusted genesis and replay validation are now implemented in src/block.rs. Restart/corruption test added; CI results pending. Explicit save is required; single-writer local prototype, 64 MiB snapshot limit, no rollback protection or database scalability. Authenticated transactions, canonical wire encoding and consensus remain open. No untrusted input or real assets.
 
 - [ ] Define canonical genesis block and block header
 - [ ] Evaluate SHA3 hash functions and specify domain separation
