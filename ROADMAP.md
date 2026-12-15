@@ -163,6 +163,122 @@ Under qcy-network/src/: peer.rs, discovery.rs, transport.rs, gossip.rs, sync.rs,
 
 Based on the available research summary, not the complete original Deep Research report. No claim of production readiness, full decentralization or guaranteed quantum resistance.
 
+## Part 4 — QCY Public Testnet v0.4: Infrastructure, Deployment & Community Testing
+
+Status: planned, not deployed. Parts 1–3 and their security gates are prerequisites.
+
+### 4.1 — Infrastructure
+| Component | Proposed count |
+| --- | ---: |
+| Validators | 4 |
+| Public full nodes | 2 |
+| Independent bootstrap services | 2 |
+| Explorer | 1 |
+| Faucet | 1 |
+| Monitoring | 1 |
+| Public RPC/API | 1 |
+| CLI wallet | 1 |
+
+- [ ] Produce reproducible builds, Docker images, CI and deployment scripts.
+- [ ] Define distinct testnet genesis, chain ID and validator keys.
+- [ ] Deploy four validators and two full nodes across independent failure domains; provide redundant bootstrap services.
+- [ ] Publish rate-limited RPC/API, experimental CLI wallet and operator documentation.
+- [ ] Implement backups, restoration, upgrades, rollback and reset procedures.
+
+Candidate providers: Hetzner, OVHcloud, DigitalOcean and AWS; none selected. Illustrative six-server budget at EUR 7/server/month: EUR 42/month or EUR 504/year, excluding additional storage, traffic, backups, taxes and audits. Not a verified quote.
+
+### 4.2 — Explorer and faucet
+- [ ] Display block heights, hashes, transactions, addresses, validator status, signature versions, finality times and circulating test supply; never expose secrets.
+- [ ] Implement free tQCY faucet; provisional 100 tQCY per request and 24-hour cooldown per address, with global issuance caps and abuse controls.
+- [ ] Explicitly disclose that test tokens have no intended financial value or entitlement to mainnet tokens.
+
+### 4.3 — Monitoring and testing
+- [ ] Integrate Prometheus and Grafana, alerting and privacy-conscious logs.
+- [ ] Run load, soak, partition, Byzantine fault, replay, malformed message and resource exhaustion tests.
+- [ ] Test wallet recovery, node restart, synchronization, bootstrap outages and incident response.
+- [ ] Prepare responsible disclosure and a funded bug bounty subject to approval.
+- [ ] Publish validator documentation, community testing instructions and issue reporting.
+
+| Metric | Provisional target |
+| --- | --- |
+| Finality latency | 2–5 seconds under specified normal load |
+| Sustained throughput | At least 100 finalized TPS benchmark |
+| Availability | 99.9% over defined measurement window |
+| Validators | 4 initially |
+| Public testing | At least 90 days |
+| Supply invariant violations | 0 |
+| Consensus safety violations | 0 |
+
+- [ ] Define workload, hardware, network conditions, percentile latency and availability methodology; publish reproducible results.
+- [ ] Complete independent security audit, remediate findings and publish final testnet report and explicit go/no-go decision.
+
+### 4.4 — Indicative schedule
+Relative to core readiness: month 1 infrastructure; months 2–3 private testnet; months 4–6 public testnet (at least 90 days); months 5–6 security review; month 7 final report. No committed launch date; extend if gates fail.
+
+References: [Docker](https://docs.docker.com/), [Prometheus](https://prometheus.io/), [Grafana](https://grafana.com/), [libp2p](https://github.com/libp2p/rust-libp2p), [CometBFT](https://github.com/cometbft/cometbft), [GitHub Actions](https://docs.github.com/en/actions). Based on available research summary, not the original full report.
+
+## Part 5 — QCY Mainnet v1.0: Production Network, Tokenomics & Decentralized Governance
+
+Status: conditional planning proposal, not an approved launch or a completed research report. No real assets until technical, legal and governance gates are satisfied.
+
+### 5.1 — Production infrastructure
+| Component | Proposed initial target |
+| --- | ---: |
+| Independent validators | 16 |
+| Public full nodes | 10 |
+| Bootstrap nodes | 4 |
+| Explorers | 2 |
+| Public RPC endpoints | 3 |
+| Monitoring systems | 2 |
+| Wallets | CLI, desktop, mobile |
+
+- [ ] Finalize capacity and operator diversity using testnet evidence; avoid correlated hosting and control.
+- [ ] Validate BFT quorum and membership rules; 16 equal-weight validators can tolerate five Byzantine validators under appropriate protocol assumptions.
+- [ ] Publish audited wallets, explorers, RPC and reproducible signed releases.
+
+### 5.2 — Proposed tokenomics
+| Allocation | Share | QCY |
+| --- | ---: | ---: |
+| Public distribution | 75% | 750,000,000 |
+| Network reserve | 10% | 100,000,000 |
+| Research and development | 10% | 100,000,000 |
+| Contributors | 5% | 50,000,000 |
+| Total proposed cap | 100% | 1,000,000,000 |
+
+- [ ] Approve or revise the proposed cap and allocation after economic and legal review; reconcile base units and decimals with ledger arithmetic.
+- [ ] Specify distribution eligibility, vesting, lockups, treasury controls, fees, validator incentives and sustainable security budget.
+- [ ] Verify genesis allocations and supply invariants; publish allocation methodology and conflicts of interest.
+- [ ] No guaranteed returns, price promises, token sale or automatic testnet conversion authorized by this roadmap.
+
+### 5.3 — Governance
+- [ ] Establish transparent QCY Improvement Proposals (QIP), public discussion, voting rules, quorum and conflict-of-interest policies.
+- [ ] Define validator admission/removal, voting weights and decentralization milestones.
+- [ ] Establish audited treasury controls, public reporting and separation of duties.
+- [ ] Define protocol upgrades, cryptographic migration and downgrade protection.
+- [ ] Define narrowly scoped emergency powers, time limits, accountability and incident recovery; test procedures.
+
+### 5.4 — Germany and EU legal readiness
+- [ ] Obtain qualified legal advice on QCY classification under MiCA (Regulation EU 2023/1114), including possible alternative financial-instrument regimes.
+- [ ] Assess legal entity, public offering, admission to trading, applicable whitepaper notification/publication, marketing and consumer protection obligations and exemptions.
+- [ ] Assess BaFin authorization requirements for issuer and any crypto-asset services, including custody or exchange; do not assume decentralization creates an exemption.
+- [ ] Assess German KMAG, AML/KYC and transfer-of-funds rules, GDPR, tax, accounting and DORA where applicable.
+- [ ] Obtain required approvals or notifications before regulated activities; document legal sign-off.
+
+References: [MiCA regulation](https://eur-lex.europa.eu/eli/reg/2023/1114/oj), [BaFin cryptoasset services](https://bafin.de/EN/unternehmen-maerkte/erlaubnis-registrierung/geschaefte-krypto/kryptowerte-dienstleistungen/kryptowerte-dienstleistungen_node_en.html).
+
+### 5.5 — Security and launch gates
+- [ ] Complete public testnet and publish final report.
+- [ ] Obtain independent post-quantum cryptography, ledger, consensus, wallet and network audits; remediate critical/high findings and retest.
+- [ ] Perform formal consensus analysis, adversarial testing, supply invariant checks and reproducible build verification.
+- [ ] Establish vulnerability disclosure, bug bounty, continuous monitoring and incident response.
+- [ ] Finalize tokenomics, governance, legal review and independent validator network.
+- [ ] Prepare mainnet genesis and transparent public genesis ceremony with verified allocations, keys and distinct chain ID.
+- [ ] Rehearse launch, backup, recovery and emergency procedures; publish operator and user documentation.
+- [ ] Record explicit go/no-go decision with evidence and responsible sign-off; defer if any mandatory gate fails.
+- [ ] Launch QCY Mainnet v1.0 only after approval; maintain security monitoring, upgrades and periodic independent reviews.
+
+All numerical targets, allocations and architecture choices remain provisional. No guarantee of quantum resistance, decentralization, regulatory compliance or production readiness.
+
 ## Genesis v0.1.0
 - [ ] Define transaction encoding and threat model
 - [ ] Evaluate ML-DSA libraries in Rust
