@@ -9,12 +9,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Verify exact event commit
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Checkout exact SHA-256 Git commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git -c "http.extraHeader=Authorization: Bearer $GH_TOKEN" fetch --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - run: rustup toolchain install stable --profile minimal --component clippy
       - run: cargo +stable test --all-targets
       - run: cargo +stable clippy --all-targets -- -D warnings
