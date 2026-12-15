@@ -22,7 +22,11 @@ impl Relay {
         }
         let chain_id = bytes[8..40].try_into()?;
         let mut allocations = Vec::new();
-        for entry in bytes[40..].chunks_exact(40) {
+        let (entries, remainder) = bytes[40..].as_chunks::<40>();
+        if !remainder.is_empty() {
+            return Err(invalid("Invalid local genesis format").into());
+        }
+        for entry in entries {
             let id: [u8;32] = entry[..32].try_into()?;
             let balance = u64::from_be_bytes(entry[32..].try_into()?);
             if balance == 0 || allocations.last().is_some_and(|(previous,_)| *previous >= id) {
