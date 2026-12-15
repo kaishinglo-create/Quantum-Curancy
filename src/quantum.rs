@@ -101,7 +101,16 @@ pub struct SignedChain {
     tip: Hash,
     genesis: Hash,
 }
+/// Trusted reference from outside the mutable snapshot storage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Checkpoint {
+    pub height: u64,
+    pub tip: Hash,
+}
 impl SignedChain {
+    pub fn checkpoint(&self) -> Checkpoint {
+        Checkpoint { height: self.blocks.len() as u64, tip: self.tip }
+    }
     pub fn genesis(chain: Hash, allocations: &[(AccountId,u64)]) -> Result<Self, LedgerError> {
         let ledger = Ledger::genesis(chain, allocations)?;
         let mut h = Sha3_256::new();
@@ -225,11 +234,23 @@ pub mod disk {
             save(&chain, path)?;
             Ok(Self { chain, path: path.to_owned(), failed: false })
         }
+        /// Replay and verify the snapshot, but do not claim rollback protection.
+        /// Use open_at_checkpoint with an independently stored latest trusted reference.
         pub fn open(path: &Path, chain: Hash, allocations: &[(AccountId,u64)]) -> io::Result<Self> {
             let mut bytes = Vec::new();
             File::open(path)?.take((LIMIT+1) as u64).read_to_end(&mut bytes)?;
             let chain = SignedChain::restore(chain, allocations, &bytes).ok_or_else(invalid)?;
             Ok(Self { chain, path: path.to_owned(), failed: false })
+        }
+        /// Exact-tip recovery: reject older, newer, or divergent histories.
+        /// The checkpoint must be stored outside the snapshot's rollback domain.
+        /// A crash between snapshot save and checkpoint update requires manual reconciliation.
+        pub fn open_at_checkpoint(path: &Path, chain: Hash, allocations: &[(AccountId,u64)], trusted: Checkpoint) -> io::Result<Self> {
+            let restored = Self::open(path, chain, allocations)?;
+            if restored.chain.checkpoint() != trusted {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "trusted checkpoint mismatch"));
+            }
+            Ok(restored)
         }
         pub fn chain(&self) -> &SignedChain { &self.chain }
         pub fn append(&mut self, parent: Hash, txs: Vec<Vec<u8>>) -> Result<Hash, Error> {
@@ -244,6 +265,28 @@ pub mod disk {
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn trusted_checkpoint_rejects_rollback() {
+            let dir = std::env::temp_dir().join(format!("qcy-checkpoint-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+            fs::create_dir(&dir).unwrap();
+            let path = dir.join("chain");
+            let w = Wallet::generate();
+            let allocations = [(w.address(),100)];
+            let mut c = PersistentSignedChain::create(&path,[9;32],&allocations).unwrap();
+            let old = fs::read(&path).unwrap();
+            let before = c.chain().checkpoint();
+            let tx = w.sign([9;32],[2;32],20,0).unwrap().encode([9;32]);
+            c.append(c.chain().tip(),vec![tx]).unwrap();
+            let trusted = c.chain().checkpoint();
+            drop(c);
+            assert!(PersistentSignedChain::open_at_checkpoint(&path,[9;32],&allocations,trusted).is_ok());
+            assert!(PersistentSignedChain::open_at_checkpoint(&path,[9;32],&allocations,before).is_err());
+            assert!(PersistentSignedChain::open_at_checkpoint(&path,[9;32],&allocations,Checkpoint { height: trusted.height, tip: [0;32] }).is_err());
+            fs::write(&path,old).unwrap();
+            assert!(PersistentSignedChain::open(&path,[9;32],&allocations).is_ok());
+            assert!(PersistentSignedChain::open_at_checkpoint(&path,[9;32],&allocations,trusted).is_err());
+            fs::remove_dir_all(dir).unwrap();
+        }
         #[test]
         fn durable_signed_append() {
             let dir = std::env::temp_dir().join(format!("qcy-signed-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
