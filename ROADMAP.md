@@ -82,6 +82,8 @@ Architecture choices and version labels are proposals until validated. No mainne
 
 ## Part 2 — QCY Quantum Engine v0.2: Post-Quantum Cryptography & Wallet Security
 
+Wallet CLI update (2026-12-15): CI run 18 passed 16/16 tests and strict Clippy for encrypted wallet core. Unix CLI added for create/address/verify/backup/restore/passwd, hidden passwords, private directory and file permission checks, non-overwriting encrypted file publication and filesystem test. Password rotation writes a new file without deleting the original; old backups retain their old passwords. CLI CI pending. Transaction signing CLI, concurrent filesystem adversary hardening, Windows support and independent audit remain open.
+
 Wallet update: QCYWLT01 encrypted 96-byte backup and recovery prototype, Argon2id (64 MiB, 3 iterations, 1 lane), XChaCha20-Poly1305, random salt and nonce, zeroized derived key and decrypted seed, tests for recovery, wrong password, tampering and truncation. Caller must securely persist encrypted bytes; CLI and file permissions remain open. Prior signed persistence CI run 15 passed 15/15 tests and Clippy; new wallet CI pending. Independent audit remains mandatory.
 
 Implementation update: experimental RustCrypto ml-dsa 0.1.3 integration in src/quantum.rs, OS-random key generation, domain-separated SHA3-256 account IDs, canonical payload signing, sender binding and signed local ledger transitions. Dependency is not independently audited. Signed block validation, serialization, persistence, wallet key storage and independent security review remain open. CI checkout now explicitly initializes SHA-256 Git object format after observed SHA-1/SHA-256 mismatch; test results pending.
