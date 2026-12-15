@@ -1,7 +1,7 @@
 //! Experimental wallet CLI. Trusted private directory, single operator.
 #[cfg(unix)]
 mod cli {
-    use qcy_core::quantum::Wallet;
+    use qcy_core::quantum::{Wallet, SignedTransaction};
     use std::{fs::{self, File, OpenOptions}, io::{self, Read, Write}, os::unix::fs::{OpenOptionsExt, PermissionsExt}, path::Path};
     use zeroize::Zeroizing;
     fn err(message: &str) -> io::Error { io::Error::other(message) }
@@ -55,6 +55,22 @@ mod cli {
         for b in bytes { write!(&mut s,"{b:02x}").expect("String write"); }
         s
     }
+    fn parse_hash(value: &std::ffi::OsStr) -> io::Result<[u8;32]> {
+        let s = value.to_str().ok_or_else(|| err("Expected ASCII hex"))?;
+        if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) { return Err(err("Expected 64 hex digits")); }
+        let mut out = [0;32];
+        for (i, byte) in out.iter_mut().enumerate() { *byte = u8::from_str_radix(&s[i*2..i*2+2],16).map_err(|_| err("Invalid hex"))?; }
+        Ok(out)
+    }
+    fn parse_number(value: &std::ffi::OsStr) -> io::Result<u64> {
+        value.to_str().and_then(|s| s.parse().ok()).ok_or_else(|| err("Expected unsigned integer"))
+    }
+    fn signed_payload(w: &Wallet, chain: [u8;32], receiver: [u8;32], amount: u64, nonce: u64) -> io::Result<Vec<u8>> {
+        if amount == 0 || amount > qcy_core::PROPOSED_MAX_SUPPLY || receiver == w.address() { return Err(err("Invalid transfer")); }
+        let bytes = w.sign(chain,receiver,amount,nonce).map_err(|_| err("Signing failed"))?.encode(chain);
+        SignedTransaction::decode(&bytes,chain).ok_or_else(|| err("Signature self-check failed"))?;
+        Ok(bytes)
+    }
     fn unlock(path: &Path) -> io::Result<Wallet> {
         let bytes = read(path)?;
         let p = password("Wallet passphrase: ")?;
@@ -80,13 +96,35 @@ mod cli {
                 export(&w,Path::new(dest),new_password()?.as_bytes())?;
                 println!("Encrypted copy created. Source unchanged. Verify before retiring old copies.");
             }
-            _ => return Err(err("Usage: qcy wallet create|address|verify FILE; qcy wallet backup|restore|passwd SOURCE DEST")),
+            [group,cmd,path,chain,receiver,amount,nonce,dest] if group == "wallet" && cmd == "sign" => {
+                let chain = parse_hash(chain)?;
+                let receiver = parse_hash(receiver)?;
+                let amount = parse_number(amount)?;
+                let nonce = parse_number(nonce)?;
+                let w = unlock(Path::new(path))?;
+                let bytes = signed_payload(&w,chain,receiver,amount,nonce)?;
+                save_new(Path::new(dest),&bytes)?;
+                println!("Offline signed transaction saved; not submitted. Sender: {}",hex(&w.address()));
+            }
+            _ => return Err(err("Usage: qcy wallet create|address|verify FILE; qcy wallet backup|restore|passwd SOURCE DEST; qcy wallet sign FILE CHAIN_HEX RECEIVER_HEX AMOUNT NONCE DEST")),
         }
         Ok(())
     }
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn offline_signing_and_input_validation() {
+            let w = Wallet::generate();
+            let chain = [9;32];
+            let bytes = signed_payload(&w,chain,[2;32],25,0).unwrap();
+            assert!(SignedTransaction::decode(&bytes,chain).is_some());
+            assert!(SignedTransaction::decode(&bytes,[8;32]).is_none());
+            assert!(signed_payload(&w,chain,[2;32],0,0).is_err());
+            assert!(signed_payload(&w,chain,w.address(),1,0).is_err());
+            assert_eq!(parse_hash(std::ffi::OsStr::new(&"09".repeat(32))).unwrap(),chain);
+            assert!(parse_hash(std::ffi::OsStr::new("invalid")).is_err());
+        }
         #[test]
         fn private_file_no_overwrite() {
             let mut r = [0u8;16];
