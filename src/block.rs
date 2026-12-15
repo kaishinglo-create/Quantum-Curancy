@@ -1,5 +1,5 @@
-//! Local unsigned block prototype. No authentication or consensus.
-use crate::{AccountId, Ledger, LedgerError};
+//! Canonical transaction encoding and opt-in legacy unsigned prototype.
+use crate::AccountId;
 use sha3::{Digest, Sha3_256};
 
 pub type Hash = [u8; 32];
@@ -12,6 +12,49 @@ pub struct Transaction {
     pub amount: u64,
     pub nonce: u64,
 }
+// Canonical unsigned signing payload, independent of the legacy block hash format.
+pub const TRANSACTION_BYTES: usize = 120;
+impl Transaction {
+    pub fn encode(&self, chain_id: Hash) -> [u8; TRANSACTION_BYTES] {
+        let mut out = [0; TRANSACTION_BYTES];
+        out[..8].copy_from_slice(b"QCYTX001");
+        out[8..40].copy_from_slice(&chain_id);
+        out[40..72].copy_from_slice(&self.sender);
+        out[72..104].copy_from_slice(&self.receiver);
+        out[104..112].copy_from_slice(&self.amount.to_be_bytes());
+        out[112..120].copy_from_slice(&self.nonce.to_be_bytes());
+        out
+    }
+    pub fn decode(bytes: &[u8], chain_id: Hash) -> Option<Self> {
+        if bytes.len() != TRANSACTION_BYTES || &bytes[..8] != b"QCYTX001" || bytes[8..40] != chain_id { return None; }
+        Some(Self { sender: bytes[40..72].try_into().ok()?, receiver: bytes[72..104].try_into().ok()?, amount: u64::from_be_bytes(bytes[104..112].try_into().ok()?), nonce: u64::from_be_bytes(bytes[112..120].try_into().ok()?) })
+    }
+    pub fn id(&self, chain_id: Hash) -> Hash {
+        Sha3_256::digest(self.encode(chain_id)).into()
+    }
+}
+#[cfg(test)]
+mod encoding_tests {
+    use super::*;
+    #[test]
+    fn canonical_payload() {
+        let tx = Transaction { sender: [1;32], receiver: [2;32], amount: 42, nonce: 3 };
+        let bytes = tx.encode([9;32]);
+        assert_eq!(&bytes[..8], b"QCYTX001");
+        assert_eq!(&bytes[104..112], &42u64.to_be_bytes());
+        assert_eq!(Transaction::decode(&bytes, [9;32]), Some(tx.clone()));
+        assert_eq!(Transaction::decode(&bytes, [8;32]), None);
+        assert_eq!(Transaction::decode(&bytes[..119], [9;32]), None);
+        assert_ne!(tx.id([9;32]), tx.id([8;32]));
+    }
+}
+
+
+/// Unsigned local experiments only. Excluded from default production builds.
+#[cfg(any(test, feature = "legacy-unsigned"))]
+pub mod legacy {
+use super::*;
+use crate::{Ledger, LedgerError};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Block {
     pub chain_id: Hash,
@@ -136,43 +179,6 @@ mod tests {
     }
 }
 
-
-// Canonical unsigned signing payload, independent of the legacy block hash format.
-pub const TRANSACTION_BYTES: usize = 120;
-impl Transaction {
-    pub fn encode(&self, chain_id: Hash) -> [u8; TRANSACTION_BYTES] {
-        let mut out = [0; TRANSACTION_BYTES];
-        out[..8].copy_from_slice(b"QCYTX001");
-        out[8..40].copy_from_slice(&chain_id);
-        out[40..72].copy_from_slice(&self.sender);
-        out[72..104].copy_from_slice(&self.receiver);
-        out[104..112].copy_from_slice(&self.amount.to_be_bytes());
-        out[112..120].copy_from_slice(&self.nonce.to_be_bytes());
-        out
-    }
-    pub fn decode(bytes: &[u8], chain_id: Hash) -> Option<Self> {
-        if bytes.len() != TRANSACTION_BYTES || &bytes[..8] != b"QCYTX001" || bytes[8..40] != chain_id { return None; }
-        Some(Self { sender: bytes[40..72].try_into().ok()?, receiver: bytes[72..104].try_into().ok()?, amount: u64::from_be_bytes(bytes[104..112].try_into().ok()?), nonce: u64::from_be_bytes(bytes[112..120].try_into().ok()?) })
-    }
-    pub fn id(&self, chain_id: Hash) -> Hash {
-        Sha3_256::digest(self.encode(chain_id)).into()
-    }
-}
-#[cfg(test)]
-mod encoding_tests {
-    use super::*;
-    #[test]
-    fn canonical_payload() {
-        let tx = Transaction { sender: [1;32], receiver: [2;32], amount: 42, nonce: 3 };
-        let bytes = tx.encode([9;32]);
-        assert_eq!(&bytes[..8], b"QCYTX001");
-        assert_eq!(&bytes[104..112], &42u64.to_be_bytes());
-        assert_eq!(Transaction::decode(&bytes, [9;32]), Some(tx.clone()));
-        assert_eq!(Transaction::decode(&bytes, [8;32]), None);
-        assert_eq!(Transaction::decode(&bytes[..119], [9;32]), None);
-        assert_ne!(tx.id([9;32]), tx.id([8;32]));
-    }
-}
 
 pub mod storage {
     //! Versioned local snapshots. Single writer, trusted local filesystem only.
@@ -324,4 +330,6 @@ pub mod storage {
             fs::remove_dir_all(dir).unwrap();
         }
     }
+}
+
 }
