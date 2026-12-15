@@ -2,13 +2,19 @@ name: Rust CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - run: rustup toolchain install stable --profile minimal --component clippy
       - run: cargo +stable test --all-targets
       - run: cargo +stable clippy --all-targets -- -D warnings
