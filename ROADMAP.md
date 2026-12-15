@@ -4,15 +4,26 @@ Document version: 1.0 | 2026-12-15
 
 Status: consolidated development baseline, not a software release or launch authorization.
 
+## Implementation checkpoint — 15 December 2026
+
+**Source updates (CI verification pending):**
+- Default builds exclude the legacy unsigned block and snapshot engine. Legacy experiments are available only in unit tests or with the explicit `legacy-unsigned` Cargo feature. The raw ledger mutation method is private.
+- Unix CLI supports offline `wallet sign FILE CHAIN_HEX RECEIVER_HEX AMOUNT NONCE DEST` with input checks, signature self-verification and non-overwriting file output. It does not submit transactions or check the current balance/nonce.
+- Signed snapshots support exact-tip `open_at_checkpoint` validation against an externally trusted checkpoint. Older, newer and divergent histories are rejected. The ordinary open API does not prevent rollback. External checkpoint storage, atomic coordination and crash recovery policy remain open.
+- Network Engine v0.3 has a local admission prototype: fixed envelope length, authenticated ledger validation, maximum 256 pending transactions, one pending transaction per sender and stale-tip rejection. No P2P transport, discovery, synchronization or consensus yet.
+- CI now checks default and legacy-feature builds, including strict Clippy. New tests are committed; no new successful test result is claimed.
+
+Last verified pre-hardening reference: [CI run 49624473428](https://github.com/kaishinglo-create/Quantum-Curancy/actions/runs/49624473428). Mainnet remains NO-GO.
+
 ## Vision and execution order
 
 QCY is an experimental digital currency project pursuing post-quantum resistance, decentralization, privacy and energy efficiency. These are design objectives, not verified guarantees.
 
 | Phase | Version | Milestone | Current status |
 | --- | --- | --- | --- |
-| 1 | v0.1 | Genesis Engine | Partial experimental ledger implementation; tests not verified |
-| 2 | v0.2 | Quantum Engine | Planned |
-| 3 | v0.3 | Network Engine | Planned |
+| 1 | v0.1 | Genesis Engine | Prototype tested; additional hardening pending CI |
+| 2 | v0.2 | Quantum Engine | Signed history, encrypted wallet and CLI prototype; latest hardening pending CI |
+| 3 | v0.3 | Network Engine | Local admission prototype committed; P2P and consensus planned |
 | 4 | v0.4 | Public Testnet | Planned |
 | 5 | v0.5 | Privacy Engine | Planned; research begins in parallel with core design |
 | 6 | v1.0 | Mainnet | Conditional on all prior gates |
