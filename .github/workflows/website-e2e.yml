@@ -1,0 +1,122 @@
+name: QCY Website E2E
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/website-e2e.yml'
+permissions:
+  contents: read
+jobs:
+  public-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Install pinned browser test runner
+        run: |
+          npm install --no-save --no-audit --no-fund @playwright/test@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Anonymous public website and browser functions
+        env:
+          SITE: https://quantum-currency.vercel.app
+        run: |
+          cat > website.spec.cjs <<'TEST'
+          const {test, expect} = require('@playwright/test');
+          const base=process.env.SITE;
+          test.use({viewport:{width:1440,height:900}});
+          test.setTimeout(120000);
+          test('public pages, assets, controls, offline demos, mobile layout',async({page,request})=>{
+            // Fresh browser context, no storage state, no credentials or protection bypass.
+            for(const path of ['/','/whitepaper.html','/research.html','/assets/qcy-logo.svg','/assets/qcy-coin.svg','/assets/qcy-social.svg','/assets/qcy-banner.svg']){
+              const r=await request.get(base+path,{maxRedirects:0});
+              expect(r.status(),path+' anonymous HTTP').toBe(200);
+              if(path.endsWith('.svg')) expect(await r.text()).toContain('<svg');
+            }
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));
+            await page.goto(base);
+            await expect(page).toHaveTitle(/QCY/);
+            await expect(page.locator('h1')).toContainText('Digital money');
+            await expect(page.locator('#developer')).toContainText('20/20');
+            await expect(page.locator('#developer')).toContainText('P2P-Build fehlgeschlagen');
+            for(const id of ['vision','architecture','whitepaper','github','roadmap','developer','community','blog','qip','cooperation','brand','social']){
+              await page.locator('nav a[href="#'+id+'"]').click();
+              await expect(page.locator('#'+id)).toBeVisible();
+              expect(new URL(page.url()).hash).toBe('#'+id);
+            }
+            for(const [key,title] of [['wallet','Verschlüsselte Wallet'],['signature','ML-DSA-65 Signaturen'],['ledger','Deterministischer Ledger'],['storage','Signierte Historie'],['network','Network Engine v0.3'],['privacy','Privacy Engine v0.5']]){
+              const button=page.locator('[data-module="'+key+'"]');
+              await button.click();await expect(button).toHaveAttribute('aria-pressed','true');await expect(page.locator('#module-title')).toHaveText(title);
+            }
+            const phases=page.locator('#roadmap details');
+            await expect(phases).toHaveCount(6);
+            for(const detail of await phases.all()){await detail.locator('summary').click();await expect(detail).toHaveAttribute('open','');await detail.locator('summary').click();}
+            // Real anonymous GitHub API calls: distinguish availability from UI operation.
+            await expect(page.locator('#refresh')).toBeEnabled({timeout:20000});
+            await page.locator('#refresh').click();
+            await expect(page.locator('#refresh')).toBeEnabled({timeout:20000});
+            console.log('Live GitHub status:',await page.locator('#ghstatus').innerText());
+            for(const state of ['closed','open']){
+              await page.locator('[data-filter="'+state+'"]').click();
+              await expect(page.locator('[data-filter="'+state+'"]')).toHaveAttribute('aria-pressed','true');
+            }
+            // Deterministic API success and failure fixtures test rendering independent of quotas.
+            await page.route('https://api.github.com/repos/kaishinglo-create/Quantum-Curancy**',async route=>{
+              const u=new URL(route.request().url()),p=u.pathname;
+              let data={stargazers_count:7,forks_count:2,open_issues_count:3};
+              if(p.endsWith('/commits'))data=[{sha:'a'.repeat(64),commit:{message:'Fixture commit',author:{date:'2026-12-15T00:00:00Z'}}}];
+              if(p.endsWith('/actions/runs'))data={workflow_runs:[{conclusion:'success'}]};
+              if(p.endsWith('/issues'))data=[{number:42,title:'Fixture '+u.searchParams.get('state'),state:u.searchParams.get('state'),comments:1}];
+              if(p.endsWith('/releases'))data=[];
+              await route.fulfill({json:data,headers:{'access-control-allow-origin':'*'}});
+            });
+            await page.locator('#refresh').click();
+            await expect(page.locator('#stars')).toHaveText('7');
+            await expect(page.locator('#forks')).toHaveText('2');
+            await expect(page.locator('#commits')).toContainText('Fixture commit');
+            await expect(page.locator('#ci')).toHaveText('success');
+            for(const state of ['closed','open']){await page.locator('[data-filter="'+state+'"]').click();await expect(page.locator('#board')).toContainText('Fixture '+state);}
+            if(await page.locator('#news-refresh').count()){
+              await expect(page.locator('#news-refresh')).toBeEnabled({timeout:20000});
+              await page.locator('#news-refresh').click();
+              await expect(page.locator('#news-commits')).toContainText('Fixture commit');
+            }
+            await page.unrouteAll({behavior:'wait'});
+            await page.route('https://api.github.com/repos/kaishinglo-create/Quantum-Curancy**',r=>r.fulfill({status:403,headers:{'access-control-allow-origin':'*'},json:{message:'Fixture rate limit'}}));
+            await page.locator('#refresh').click();
+            await expect(page.locator('#ghstatus')).toContainText('Einige Live-Daten fehlen');
+            await expect(page.locator('#board')).toContainText('nicht verfügbar');
+            // Share handler with harmless local stub; do not send or post anything.
+            await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async d=>{window.__shareTest=d.url;}}));
+            await page.locator('#share').click();
+            await expect(page.locator('#sharestatus')).toContainText('Teilen abgeschlossen');
+            expect(await page.evaluate(()=>window.__shareTest)).toContain('Quantum-Curancy');
+            for(const img of await page.locator('img').all())expect(await img.evaluate(x=>x.complete&&x.naturalWidth>0)).toBeTruthy();
+            await page.locator('a[href="./whitepaper.html"]').click();
+            await expect(page.locator('h1')).toContainText('Quantum Currency');
+            await page.locator('a[href="./index.html"]').click();
+            await page.locator('nav a[href="research.html"]').click();
+            await expect(page.locator('h1')).toContainText('Research Dashboard');
+            await page.locator('#search').fill('demo-003');
+            await expect(page.locator('#blocks tr')).toHaveCount(1);
+            await page.locator('#blocks button').click();
+            await expect(page.locator('#block-detail')).toContainText('Beispielblock 3');
+            await page.locator('#clear').click();await expect(page.locator('#blocks tr')).toHaveCount(6);
+            await page.locator('#amount').fill('25');await page.locator('#transfer button').click();
+            await expect(page.locator('#balance')).toHaveText('975 tQCY');
+            await expect(page.locator('#recipient')).toHaveText('25 tQCY');
+            await page.locator('#reset-wallet').click();await expect(page.locator('#balance')).toHaveText('1.000 tQCY');
+            await page.locator('#node-0').click();await page.locator('#node-1').click();
+            await expect(page.locator('#quorum')).toContainText('2/4');
+            await page.locator('#reset-nodes').click();await expect(page.locator('#quorum')).toContainText('4/4');
+            await page.locator('#supply').fill('500');await expect(page.locator('#supply-value')).toHaveText('500.000.000 QCY');
+            await expect(page.locator('#allocations')).toContainText('375.000.000');
+            await page.locator('#reset-supply').click();await expect(page.locator('#supply-value')).toHaveText('1.000.000.000 QCY');
+            await page.setViewportSize({width:390,height:844});
+            for(const path of ['/','/research.html','/whitepaper.html']){
+              await page.goto(base+path);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' mobile horizontal overflow').toBeTruthy();
+            }
+            expect(errors).toEqual([]);
+          });
+          TEST
+          npx playwright test website.spec.cjs --workers=1 --reporter=list
