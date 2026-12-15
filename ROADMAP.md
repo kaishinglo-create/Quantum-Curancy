@@ -41,6 +41,8 @@ The proposed cap of 1,000,000,000 integer units is provisional; denomination and
 
 ### 1.2 — QCY Block Engine v0.1
 
+Latest update: QCYTX001 canonical unsigned 120-byte transaction payload with chain ID, fixed-width big-endian fields and SHA3-256 ID; PersistentChain wrapper saves validated blocks before reporting success and requires reopening after I/O errors. Legacy block hash and snapshot format retained. CI checkout upgraded to v5 with full history and exact SHA verification; previous checkout failed, new CI result not yet verified. No signatures, automatic rollback protection or concurrent writers.
+
 Implementation update: experimental SHA3-256 local block engine, deterministic genesis, state commitment, parent linkage, height checks and atomic state transitions are committed in src/block.rs. Unit tests and CI workflow are added; execution results are not yet verified. Full in-memory history and versioned local snapshot save/load with checksum, trusted genesis and replay validation are now implemented in src/block.rs. Restart/corruption test added; CI results pending. Explicit save is required; single-writer local prototype, 64 MiB snapshot limit, no rollback protection or database scalability. Authenticated transactions, canonical wire encoding and consensus remain open. No untrusted input or real assets.
 
 - [ ] Define canonical genesis block and block header
