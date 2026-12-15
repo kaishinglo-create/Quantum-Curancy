@@ -408,7 +408,7 @@ mod tests {
                         }
                     }
                 }
-                if ab && bc && !sent && a.behaviour_mut().gossip.publish(&topic,bytes.clone()).is_ok() {
+                if ab && bc && !sent && a.behaviour_mut().gossip.publish(topic.clone(),bytes.clone()).is_ok() {
                     sent = true;
                 }
             }
