@@ -8,19 +8,22 @@ const TOPIC: &str = "qcy/dev/0.3/hello";
 const HELLO: &[u8] = b"QCY-DEV-HELLO-V1";
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
-// libp2p 0.56 derive emits unreachable code for uninhabited handler events.
+// Scope the known libp2p 0.56 derive-generated unreachable-code diagnostic
+// to the behaviour declaration and generated implementations, not the node runtime.
 #[allow(unreachable_code)]
+mod behaviour {
+use super::*;
 #[derive(NetworkBehaviour)]
 #[behaviour(to_swarm = "NodeEvent")]
-struct Behaviour {
-    identify: identify::Behaviour,
-    ping: ping::Behaviour,
-    mdns: Toggle<mdns::tokio::Behaviour>,
-    kad: kad::Behaviour<kad::store::MemoryStore>,
-    gossip: gossipsub::Behaviour,
+pub(super) struct Behaviour {
+    pub(super) identify: identify::Behaviour,
+    pub(super) ping: ping::Behaviour,
+    pub(super) mdns: Toggle<mdns::tokio::Behaviour>,
+    pub(super) kad: kad::Behaviour<kad::store::MemoryStore>,
+    pub(super) gossip: gossipsub::Behaviour,
 }
 #[derive(Debug)]
-enum NodeEvent {
+pub(super) enum NodeEvent {
     Identify(Box<identify::Event>),
     Ping(ping::Event),
     Discovery(mdns::Event),
@@ -43,6 +46,9 @@ impl From<kad::Event> for NodeEvent {
 impl From<gossipsub::Event> for NodeEvent {
     fn from(e: gossipsub::Event) -> Self { Self::Gossip(Box::new(e)) }
 }
+
+}
+use behaviour::{Behaviour, NodeEvent};
 
 fn build(lan: bool, key: identity::Keypair) -> Result<Swarm<Behaviour>> {
     let peer = key.public().to_peer_id();
