@@ -19,6 +19,18 @@
 
 > **Research software — not a financial product.** QCY is an experimental digital currency protocol. There is no live mainnet, authorized token sale, guaranteed anonymity, proven quantum resistance or investment promise. Do not use this software with real assets.
 
+## Brand assets
+
+<p align="center">
+  <img src="docs/assets/qcy-logo.svg" alt="QCY geometric logo" width="112" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/qcy-coin.svg" alt="QCY conceptual coin icon, not an issued token" width="112" />
+</p>
+
+[Brand guidelines](docs/BRAND.md) · [Logo SVG](docs/assets/qcy-logo.svg) · [Concept coin SVG](docs/assets/qcy-coin.svg) · [Social banner SVG](docs/assets/qcy-social.svg)
+
+These are visual research assets, not an issued cryptocurrency or a financial product.
+
 ## Explore QCY
 
 | Discover | Build | Verify |
