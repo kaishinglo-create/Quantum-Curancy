@@ -60,14 +60,17 @@ pub enum BlockError {
 pub struct LocalChain {
     ledger: Ledger,
     tip: Block,
+    history: Vec<Block>,
+    allocations: Vec<(AccountId, u64)>,
 }
 impl LocalChain {
     pub fn genesis(chain_id: Hash, allocations: &[(AccountId,u64)]) -> Result<Self, LedgerError> {
         let ledger = Ledger::genesis(chain_id, allocations)?;
         let tip = Block { chain_id, height: 0, previous: [0;32], transactions: vec![], state_root: state_root(&ledger) };
-        Ok(Self { ledger, tip })
+        Ok(Self { ledger, history: vec![tip.clone()], tip, allocations: allocations.to_vec() })
     }
     pub fn tip(&self) -> &Block { &self.tip }
+    pub fn history(&self) -> &[Block] { &self.history }
     pub fn ledger(&self) -> &Ledger { &self.ledger }
     fn transition(&self, txs: &[Transaction]) -> Result<Ledger, BlockError> {
         if txs.len() > MAX_TRANSACTIONS { return Err(BlockError::TooManyTransactions); }
@@ -92,6 +95,7 @@ impl LocalChain {
         let next = self.transition(&block.transactions)?;
         if block.state_root != state_root(&next) { return Err(BlockError::WrongState); }
         self.ledger = next;
+        self.history.push(block.clone());
         self.tip = block;
         Ok(())
     }
@@ -129,5 +133,125 @@ mod tests {
         let mut block = c.propose(vec![tx()]).unwrap();
         block.previous = [0;32];
         assert_eq!(c.append(block),Err(BlockError::WrongParent));
+    }
+}
+
+pub mod storage {
+    //! Versioned local snapshots. Single writer, trusted local filesystem only.
+    use super::*;
+    use std::{fs::{self, File, OpenOptions}, io::{self, Read, Write}, path::Path};
+    const MAGIC: &[u8; 8] = b"QCYDB001";
+    const LIMIT: u64 = 64 * 1024 * 1024;
+    fn invalid() -> io::Error { io::Error::new(io::ErrorKind::InvalidData, "invalid QCY snapshot") }
+    fn number(r: &mut impl Read) -> io::Result<u64> {
+        Ok(u64::from_be_bytes(array(r)?))
+    }
+    fn array<const N: usize>(r: &mut impl Read) -> io::Result<[u8; N]> {
+        let mut b = [0; N]; r.read_exact(&mut b)?; Ok(b)
+    }
+    fn put(w: &mut impl Write, n: u64) -> io::Result<()> { w.write_all(&n.to_be_bytes()) }
+    impl LocalChain {
+        /// Save a complete snapshot using a same-directory temporary file and rename.
+        /// Directory sync is supported on Unix. A stale temporary file requires manual review.
+        pub fn save(&self, path: &Path) -> io::Result<()> {
+            let mut data = Vec::new();
+            data.write_all(MAGIC)?;
+            data.write_all(&self.tip.chain_id)?;
+            put(&mut data, self.allocations.len() as u64)?;
+            for (id, amount) in &self.allocations {
+                data.write_all(id)?; put(&mut data, *amount)?;
+            }
+            put(&mut data, self.history.len() as u64)?;
+            for b in &self.history {
+                put(&mut data, b.height)?;
+                data.write_all(&b.previous)?;
+                data.write_all(&b.state_root)?;
+                put(&mut data, b.transactions.len() as u64)?;
+                for t in &b.transactions {
+                    data.write_all(&t.sender)?; data.write_all(&t.receiver)?;
+                    put(&mut data, t.amount)?; put(&mut data, t.nonce)?;
+                }
+                if data.len() as u64 > LIMIT - 32 { return Err(invalid()); }
+            }
+            let checksum = Sha3_256::digest(&data);
+            data.extend_from_slice(&checksum);
+            let mut name = path.as_os_str().to_os_string();
+            name.push(".tmp");
+            let temp = std::path::PathBuf::from(name);
+            let mut file = OpenOptions::new().write(true).create_new(true).open(&temp)?;
+            let result = (|| {
+                file.write_all(&data)?;
+                file.sync_all()?;
+                drop(file);
+                fs::rename(&temp, path)?;
+                #[cfg(unix)]
+                File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))?.sync_all()?;
+                Ok(())
+            })();
+            if result.is_err() { let _ = fs::remove_file(&temp); }
+            result
+        }
+        /// Replay every stored block against the caller's trusted genesis hash.
+        pub fn load(path: &Path, expected_genesis: Hash) -> io::Result<Self> {
+            let mut data = Vec::new();
+            File::open(path)?.take(LIMIT + 1).read_to_end(&mut data)?;
+            if data.len() < 32 || data.len() as u64 > LIMIT { return Err(invalid()); }
+            let end = data.len() - 32;
+            if Sha3_256::digest(&data[..end])[..] != data[end..] { return Err(invalid()); }
+            let mut r = &data[..end];
+            if &array::<8>(&mut r)? != MAGIC { return Err(invalid()); }
+            let chain_id = array(&mut r)?;
+            let n = number(&mut r)?;
+            if n > 100_000 || n > (r.len() / 40) as u64 { return Err(invalid()); }
+            let mut allocations = Vec::new();
+            for _ in 0..n { allocations.push((array(&mut r)?, number(&mut r)?)); }
+            let mut chain = Self::genesis(chain_id, &allocations).map_err(|_| invalid())?;
+            if chain.tip().hash() != expected_genesis { return Err(invalid()); }
+            let count = number(&mut r)?;
+            if count == 0 || count > (r.len() / 80) as u64 { return Err(invalid()); }
+            for i in 0..count {
+                let height = number(&mut r)?;
+                let previous = array(&mut r)?;
+                let state_root = array(&mut r)?;
+                let n = number(&mut r)?;
+                if n > MAX_TRANSACTIONS as u64 || n > (r.len() / 80) as u64 { return Err(invalid()); }
+                let mut transactions = Vec::new();
+                for _ in 0..n {
+                    transactions.push(Transaction { sender: array(&mut r)?, receiver: array(&mut r)?, amount: number(&mut r)?, nonce: number(&mut r)? });
+                }
+                let block = Block { chain_id, height, previous, transactions, state_root };
+                if i == 0 {
+                    if &block != chain.tip() { return Err(invalid()); }
+                } else { chain.append(block).map_err(|_| invalid())?; }
+            }
+            if !r.is_empty() { return Err(invalid()); }
+            Ok(chain)
+        }
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn restart_and_corruption() {
+            let dir = std::env::temp_dir().join(format!("qcy-test-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+            fs::create_dir(&dir).unwrap();
+            let path = dir.join("chain");
+            let mut c = LocalChain::genesis([9;32], &[([1;32],100)]).unwrap();
+            let genesis = c.tip().hash();
+            for nonce in 0..2 {
+                let b = c.propose(vec![Transaction { sender:[1;32], receiver:[2;32], amount:10, nonce }]).unwrap();
+                c.append(b).unwrap();
+            }
+            c.save(&path).unwrap();
+            let loaded = LocalChain::load(&path, genesis).unwrap();
+            assert_eq!(loaded.history(), c.history());
+            assert_eq!(loaded.ledger(), c.ledger());
+            assert!(LocalChain::load(&path, [0;32]).is_err());
+            let mut bytes = fs::read(&path).unwrap();
+            bytes[10] ^= 1;
+            fs::write(&path, bytes).unwrap();
+            assert!(LocalChain::load(&path, genesis).is_err());
+            fs::remove_dir_all(dir).unwrap();
+        }
     }
 }
