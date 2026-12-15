@@ -3,6 +3,10 @@ name = "qcy-core"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+legacy-unsigned = []
+
 [dependencies]
 sha3 = "0.10"
 ml-dsa = { version = "=0.1.3", features = ["getrandom", "zeroize"] }
