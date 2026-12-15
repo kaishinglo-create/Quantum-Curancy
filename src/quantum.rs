@@ -262,3 +262,68 @@ pub mod disk {
         }
     }
 }
+
+pub mod secure_wallet {
+    //! Experimental encrypted backup format. No plaintext key files.
+    use super::*;
+    use argon2::{Algorithm, Argon2, Params, Version};
+    use chacha20poly1305::{XChaCha20Poly1305, XNonce, KeyInit, aead::{Aead, Payload}};
+    use zeroize::{Zeroize, Zeroizing};
+    const MAGIC: &[u8;8] = b"QCYWLT01";
+    const SIZE: usize = 96;
+    #[derive(Debug, PartialEq, Eq)]
+    pub enum WalletError { InvalidFormat, Password, Random, Crypto }
+    fn derive(password: &[u8], salt: &[u8]) -> Result<Zeroizing<[u8;32]>, WalletError> {
+        if password.is_empty() || password.len() > 1024 { return Err(WalletError::Password); }
+        let params = Params::new(65536, 3, 1, Some(32)).map_err(|_| WalletError::Crypto)?;
+        let mut key = Zeroizing::new([0u8;32]);
+        Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+            .hash_password_into(password,salt,&mut key[..]).map_err(|_| WalletError::Crypto)?;
+        Ok(key)
+    }
+    impl Wallet {
+        /// Returns encrypted backup bytes; use a strong unique passphrase.
+        pub fn encrypted_backup(&self, password: &[u8]) -> Result<Vec<u8>, WalletError> {
+            if password.len() < 12 { return Err(WalletError::Password); }
+            let mut header = [0u8;48];
+            header[..8].copy_from_slice(MAGIC);
+            getrandom::fill(&mut header[8..]).map_err(|_| WalletError::Random)?;
+            let key = derive(password,&header[8..24])?;
+            let cipher = XChaCha20Poly1305::new_from_slice(&key[..]).map_err(|_| WalletError::Crypto)?;
+            let encrypted = cipher.encrypt(XNonce::from_slice(&header[24..48]),Payload { msg: self.key.as_seed().as_ref(), aad: &header }).map_err(|_| WalletError::Crypto)?;
+            let mut out = header.to_vec();
+            out.extend_from_slice(&encrypted);
+            Ok(out)
+        }
+        pub fn recover_backup(bytes: &[u8], password: &[u8]) -> Result<Self, WalletError> {
+            if bytes.len() != SIZE || &bytes[..8] != MAGIC { return Err(WalletError::InvalidFormat); }
+            let key = derive(password,&bytes[8..24])?;
+            let cipher = XChaCha20Poly1305::new_from_slice(&key[..]).map_err(|_| WalletError::Crypto)?;
+            let plaintext = Zeroizing::new(cipher.decrypt(XNonce::from_slice(&bytes[24..48]),Payload { msg: &bytes[48..], aad: &bytes[..48] }).map_err(|_| WalletError::Crypto)?);
+            let mut seed = ml_dsa::Seed::try_from(&plaintext[..]).map_err(|_| WalletError::InvalidFormat)?;
+            let key = SigningKey::<MlDsa65>::from_seed(&seed);
+            seed.as_mut_slice().zeroize();
+            Ok(Self { key })
+        }
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn backup_recovery_and_tamper() {
+            let w = Wallet::generate();
+            let password = b"test-only long passphrase";
+            let mut bytes = w.encrypted_backup(password).unwrap();
+            assert_eq!(bytes.len(), SIZE);
+            let restored = Wallet::recover_backup(&bytes,password).unwrap();
+            assert_eq!(restored.address(),w.address());
+            assert!(restored.sign([9;32],[2;32],1,0).unwrap().verify([9;32]).is_ok());
+            assert_ne!(bytes,w.encrypted_backup(password).unwrap());
+            assert!(Wallet::recover_backup(&bytes,b"wrong password").is_err());
+            assert!(Wallet::recover_backup(&bytes[..95],password).is_err());
+            bytes[50] ^= 1;
+            assert!(Wallet::recover_backup(&bytes,password).is_err());
+            assert!(w.encrypted_backup(b"short").is_err());
+        }
+    }
+}
