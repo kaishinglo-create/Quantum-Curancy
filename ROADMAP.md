@@ -57,6 +57,60 @@ The proposed cap of 1,000,000,000 integer units is provisional; denomination and
 
 Architecture choices and version labels are proposals until validated. No mainnet launch or real funds are authorized by this roadmap.
 
+## Part 2 — QCY Quantum Engine v0.2: Post-Quantum Cryptography & Wallet Security
+
+Status: proposed research and implementation milestones. No cryptographic implementation or audit is claimed. This section expands the preliminary objectives in Part 1.3.
+
+### 2.1 — Algorithm selection
+
+| Algorithm | Role | Signature size |
+| --- | --- | ---: |
+| Ed25519 | Classical comparison only | 64 bytes |
+| ML-DSA-44 | Evaluation candidate | 2,420 bytes |
+| ML-DSA-65 | Preferred initial signature candidate | 3,309 bytes |
+| ML-DSA-87 | Higher security category alternative | 4,627 bytes |
+| SLH-DSA | Hash-based alternative | Parameter-dependent |
+| ML-KEM | Key establishment only, not signatures | N/A |
+| SHA3-512 | Hash candidate, subject to evaluation | N/A |
+
+- [ ] Evaluate RustCrypto and other maintained implementations, licensing, audit status and side-channel resistance.
+- [ ] Benchmark key generation, signing, verification, memory and bandwidth on representative hardware.
+- [ ] Specify algorithm identifiers, versioning and canonical encodings.
+
+### 2.2 — Quantum Engine implementation
+
+- [ ] Integrate ML-DSA-65 key generation with a secure OS randomness source.
+- [ ] Define versioned QCY addresses bound to public keys and algorithm identifiers.
+- [ ] Specify canonical transaction signing with domain separation, chain ID, nonce and all security-critical fields.
+- [ ] Implement signing and strict verification before ledger mutation.
+- [ ] Reject malformed keys, signatures, wrong-chain transactions and replay attempts.
+- [ ] Define validator signatures and evaluate hybrid network authentication separately.
+- [ ] Design cryptographic agility, migration and downgrade protection.
+
+### 2.3 — Wallet security
+
+- [ ] Build an experimental CLI wallet with secure key generation and encrypted storage.
+- [ ] Define backup, recovery, key rotation and secret-memory handling.
+- [ ] Prevent accidental secret disclosure in logs and debug output.
+- [ ] Test wallet interoperability, invalid inputs and recovery procedures.
+
+### 2.4 — Verification and release gates
+
+- [ ] Pass applicable NIST known-answer tests and interoperability tests.
+- [ ] Add negative tests, fuzzing and property tests for signature validation and ledger invariants.
+- [ ] Measure transaction size, verification throughput and denial-of-service resource limits.
+- [ ] Document threat model, security assumptions, dependencies and unresolved risks.
+- [ ] Obtain independent cryptographic and implementation review before any real assets.
+
+### 2.5 — Technical references
+
+- [NIST FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
+- [NIST FIPS 205 — SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final)
+- [NIST FIPS 203 — ML-KEM](https://csrc.nist.gov/pubs/fips/203/final)
+- [RustCrypto ML-DSA documentation](https://docs.rs/ml-dsa/)
+
+These are proposed milestones based on the available research summary and published standards, not a reproduction of the complete Deep Research report. Post-quantum resistance is a design objective, not a guarantee.
+
 ## Genesis v0.1.0
 - [ ] Define transaction encoding and threat model
 - [ ] Evaluate ML-DSA libraries in Rust
