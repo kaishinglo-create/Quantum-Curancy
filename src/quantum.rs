@@ -258,6 +258,26 @@ pub mod disk {
             }
             Ok(restored)
         }
+        /// Create a new backup without overwriting an existing file.
+        /// Caller must supply a trusted, exclusively controlled directory.
+        pub fn backup(&self, destination: &Path) -> io::Result<Checkpoint> {
+            if self.failed { return Err(io::Error::other("recovery required")); }
+            let bytes = self.chain.snapshot();
+            if bytes.len() > LIMIT { return Err(invalid()); }
+            let mut file = OpenOptions::new().write(true).create_new(true).open(destination)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            #[cfg(unix)]
+            File::open(destination.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")))?.sync_all()?;
+            Ok(self.chain.checkpoint())
+        }
+        /// Restore only a verified backup matching an independently trusted checkpoint.
+        /// Destination must be new; never overwrite a live chain.
+        pub fn restore_backup(source: &Path, destination: &Path, chain: Hash, allocations: &[(AccountId,u64)], trusted: Checkpoint) -> io::Result<Self> {
+            let verified = Self::open_at_checkpoint(source, chain, allocations, trusted)?;
+            verified.backup(destination)?;
+            Self::open_at_checkpoint(destination, chain, allocations, trusted)
+        }
         pub fn chain(&self) -> &SignedChain { &self.chain }
         pub fn append(&mut self, parent: Hash, txs: Vec<Vec<u8>>) -> Result<Hash, Error> {
             if self.failed { return Err(Error::RecoveryRequired); }
@@ -291,6 +311,32 @@ pub mod disk {
             fs::write(&path,old).unwrap();
             assert!(PersistentSignedChain::open(&path,[9;32],&allocations).is_ok());
             assert!(PersistentSignedChain::open_at_checkpoint(&path,[9;32],&allocations,trusted).is_err());
+            fs::remove_dir_all(dir).unwrap();
+        }
+        #[test]
+        fn backup_restore_checkpoint_and_no_overwrite() {
+            let dir = std::env::temp_dir().join(format!("qcy-backup-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+            fs::create_dir(&dir).unwrap();
+            let path = dir.join("chain");
+            let backup = dir.join("backup");
+            let target = dir.join("restored");
+            let w = Wallet::generate();
+            let allocations = [(w.address(),100)];
+            let mut c = PersistentSignedChain::create(&path,[9;32],&allocations).unwrap();
+            let old = c.chain().checkpoint();
+            let tx = w.sign([9;32],[2;32],20,0).unwrap().encode([9;32]);
+            c.append(c.chain().tip(),vec![tx]).unwrap();
+            let trusted = c.backup(&backup).unwrap();
+            assert!(c.backup(&backup).is_err());
+            assert!(PersistentSignedChain::restore_backup(&backup,&target,[9;32],&allocations,old).is_err());
+            assert!(!target.exists());
+            let restored = PersistentSignedChain::restore_backup(&backup,&target,[9;32],&allocations,trusted).unwrap();
+            assert_eq!(restored.chain().ledger(),c.chain().ledger());
+            assert!(PersistentSignedChain::restore_backup(&backup,&target,[9;32],&allocations,trusted).is_err());
+            let mut bytes = fs::read(&backup).unwrap();
+            bytes[10] ^= 1;
+            fs::write(&backup,bytes).unwrap();
+            assert!(PersistentSignedChain::restore_backup(&backup,&dir.join("bad"),[9;32],&allocations,trusted).is_err());
             fs::remove_dir_all(dir).unwrap();
         }
         #[test]
