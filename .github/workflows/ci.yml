@@ -27,3 +27,6 @@ jobs:
 
       - run: cargo +stable test --all-targets --features legacy-unsigned
       - run: cargo +stable clippy --all-targets --features legacy-unsigned -- -D warnings
+
+      - run: cargo +stable test --all-targets --features p2p
+      - run: cargo +stable clippy --all-targets --features p2p -- -D warnings
